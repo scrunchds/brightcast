@@ -7,7 +7,7 @@
 #include <cstring>
 #include <poll.h>
 
-// PIXY HID protocol — reference: docs/emeet-pixy-hid-reference.md
+// PIXY HID protocol — reference: docs/pixy-protocol-notes.md
 //
 // All reports are 32 bytes, report ID 0x09, framed as:
 //   09 GG AA BB CC LL 00 LL ...
@@ -145,7 +145,7 @@ bool PixyHidManager::sendCommand(const QByteArray &report)
 }
 
 // Some commands need a ~200 ms gap between the config report and the commit
-// report (see emeet-pixy-hid-reference.md cross-check on emeet-pixyd).
+// report (see docs/pixy-protocol-notes.md cross-check on emeet-pixyd).
 bool PixyHidManager::sendAndCommit(const QByteArray &configReport,
                                    const QByteArray &commitReport)
 {
