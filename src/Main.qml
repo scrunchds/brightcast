@@ -40,8 +40,8 @@ ApplicationWindow {
     Shortcut { sequences: ["?"]; context: Qt.ApplicationShortcut; onActivated: helpVisible = !helpVisible }
     Shortcut { sequence: "Q"; context: Qt.ApplicationShortcut; onActivated: recordingGuard.open() }
     Shortcut { sequence: "Space"; context: Qt.ApplicationShortcut; onActivated: backend.recording ? backend.stopRecording() : recordDialog.open() }
-    Shortcut { sequences: [StandardKey.Undo]; context: Qt.ApplicationShortcut; onActivated: console.log(trText("Undo is not available yet")) }
-    Shortcut { sequence: "Ctrl+Shift+Z"; context: Qt.ApplicationShortcut; onActivated: console.log(trText("Redo is not available yet")) }
+    Shortcut { sequences: [StandardKey.Undo]; context: Qt.ApplicationShortcut; onActivated: backend.scenes.undo() }
+    Shortcut { sequence: "Ctrl+Shift+Z"; context: Qt.ApplicationShortcut; onActivated: backend.scenes.redo() }
     Shortcut { sequence: "F"; context: Qt.ApplicationShortcut; onActivated: fullscreenPreview = !fullscreenPreview }
     Shortcut { sequence: "1"; context: Qt.ApplicationShortcut; onActivated: backend.switchScene(backend.scenes.sceneIdAt(0)) }
     Shortcut { sequence: "2"; context: Qt.ApplicationShortcut; onActivated: backend.switchScene(backend.scenes.sceneIdAt(1)) }
@@ -341,6 +341,12 @@ ApplicationWindow {
                         enabled: backend.virtualCameraAvailable && !backend.privateMode
                         onClicked: backend.setVirtualCamera(!backend.virtualCameraActive)
                     }
+                    ComboBox {
+                        Layout.fillWidth: true
+                        model: ["1280x720", "1920x1080", "640x480", "960x540"]
+                        currentIndex: ["1280x720", "1920x1080", "640x480", "960x540"].indexOf(backend.virtualCameraSize) >= 0 ? ["1280x720", "1920x1080", "640x480", "960x540"].indexOf(backend.virtualCameraSize) : 0
+                        onActivated: backend.virtualCameraSize = currentText
+                    }
                     Label { text: trText("Mic Processing"); font.bold: true }
                     Label {
                         text: trText("Applies to streaming audio")
@@ -358,6 +364,16 @@ ApplicationWindow {
                         ]
                         currentIndex: backend.micMode === "noise-cancel" ? 1 : backend.micMode === "voice-live" ? 2 : 0
                         onActivated: backend.micMode = currentValue
+                    }
+                    RowLayout {
+                        Layout.fillWidth: true
+                        CheckBox { text: trText("Mute"); checked: backend.audioMuted; onToggled: backend.audioMuted = checked }
+                        Slider {
+                            Layout.fillWidth: true
+                            from: 0.0; to: 1.0; value: backend.audioVolume
+                            onMoved: backend.audioVolume = value
+                            enabled: !backend.audioMuted
+                        }
                     }
                     Label { text: trText("Focus Area"); font.bold: true }
                     RowLayout {
@@ -388,6 +404,27 @@ ApplicationWindow {
                     Label { text: trText("Beauty / Skin Smoothing"); font.bold: true }
                     FilterControl { Layout.fillWidth: true; title: trText("Smooth"); from: 0.0; to: 1.0; value: 0.0; onChanged: backend.setFilter("smooth", {"amount": value}) }
                     FilterControl { Layout.fillWidth: true; title: trText("Whiteboard"); from: 0.0; to: 1.0; value: 0.0; onChanged: backend.setFilter("whiteboard", {"amount": value}) }
+                    Label { text: trText("Watermark"); font.bold: true }
+                    property string watermarkPath: ""
+                    RowLayout {
+                        Layout.fillWidth: true
+                        Button {
+                            text: trText("Import Logo")
+                            onClicked: {
+                                const p = filePicker.openFile(trText("Import Logo"), ["image/png", "image/jpeg", "application/octet-stream"])
+                                if (p) {
+                                    watermarkPath = p
+                                    backend.setFilter("watermark", {"path": p, "corner": ["bottom-right", "bottom-left", "top-right", "top-left"][watermarkCorner.currentIndex]})
+                                }
+                            }
+                        }
+                        ComboBox {
+                            id: watermarkCorner
+                            model: [trText("Bottom right"), trText("Bottom left"), trText("Top right"), trText("Top left")]
+                            onActivated: if (watermarkPath)
+                                backend.setFilter("watermark", {"path": watermarkPath, "corner": ["bottom-right", "bottom-left", "top-right", "top-left"][currentIndex]})
+                        }
+                    }
                     FilterControl { Layout.fillWidth: true; title: trText("Brightness"); from: -80; to: 80; value: 0; onChanged: backend.setFilter("brightness", {"amount": value}) }
                     FilterControl { Layout.fillWidth: true; title: trText("Contrast"); from: 0.2; to: 2.0; value: 1.0; onChanged: backend.setFilter("contrast", {"amount": value}) }
                     FilterControl { Layout.fillWidth: true; title: trText("Saturation"); from: 0.0; to: 2.0; value: 1.0; onChanged: backend.setFilter("saturation", {"amount": value}) }

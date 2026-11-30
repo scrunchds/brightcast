@@ -6,6 +6,7 @@
 #include <QFileInfo>
 #include <QJsonArray>
 #include <QJsonObject>
+#include <QPainter>
 #include <QStandardPaths>
 #include <QRegularExpression>
 #include <QSettings>
@@ -149,6 +150,8 @@ bool Backend::startPreview()
     const QAudioDevice audioDevice = audioDeviceForName(m_currentAudioDevice);
     if (!audioDevice.isNull()) {
         m_audioInput.reset(new QAudioInput(audioDevice));
+        m_audioInput->setVolume(float(m_audioVolume));
+        m_audioInput->setMuted(m_audioMuted);
         m_captureSession.setAudioInput(m_audioInput.data());
     }
     m_camera->start();
@@ -474,7 +477,10 @@ QVariantMap Backend::check() const
         {"screenRecorder", !QStandardPaths::findExecutable("wf-recorder").isEmpty()},
         {"virtualCamera", QVariantMap{{"available", virtualCameraAvailable()}, {"active", m_virtualCameraActive}, {"device", m_virtualCameraDevice}}},
         {"micMode", m_micMode},
-        {"focusArea", m_focusArea}
+        {"focusArea", m_focusArea},
+        {"virtualCameraSize", m_virtualCameraSizeSetting},
+        {"audioVolume", m_audioVolume},
+        {"audioMuted", m_audioMuted}
     };
 }
 
@@ -774,12 +780,37 @@ void Backend::refreshVirtualCamera()
     emit virtualCameraChanged();
 }
 
+QSize Backend::virtualCameraTargetSize() const
+{
+    const QStringList parts = m_virtualCameraSizeSetting.split('x');
+    if (parts.size() == 2)
+        return QSize(qMax(1, parts.first().toInt()), qMax(1, parts.last().toInt()));
+    return QSize();
+}
+
+// Zoom and OBS expect a stable resolution from a virtual camera; when the
+// source frame size differs, letterbox it onto the target instead of
+// restarting the ffmpeg pipe (which looks like a webcam disconnect).
+QImage Backend::letterboxForVirtualCamera(const QImage &image, const QSize &target) const
+{
+    QImage out(target, QImage::Format_ARGB32);
+    out.fill(Qt::black);
+    const QSize fitted = image.size().scaled(target, Qt::KeepAspectRatio);
+    QPainter painter(&out);
+    painter.setRenderHint(QPainter::SmoothPixmapTransform);
+    painter.drawImage(QRect((target.width() - fitted.width()) / 2, (target.height() - fitted.height()) / 2, fitted.width(), fitted.height()), image);
+    painter.end();
+    return out;
+}
+
 void Backend::updateVirtualCamera(const QImage &image)
 {
     if (!m_virtualCameraActive || image.isNull())
         return;
-    if (m_virtualCameraSize != image.size()) {
-        m_virtualCameraSize = image.size();
+    const QSize target = virtualCameraTargetSize();
+    const QImage out = (target.isEmpty() || target == image.size()) ? image : letterboxForVirtualCamera(image, target);
+    if (m_virtualCameraSize != out.size()) {
+        m_virtualCameraSize = out.size();
         if (m_virtualCameraProcess.state() != QProcess::NotRunning)
             m_virtualCameraProcess.terminate();
         if (!m_virtualCameraProcess.waitForFinished(500))
@@ -787,7 +818,7 @@ void Backend::updateVirtualCamera(const QImage &image)
         const QString args = QStringLiteral(
             "-hide_banner -loglevel error -f rawvideo -pix_fmt bgra "
             "-s %1x%2 -r 30 -i pipe:0 -pix_fmt yuv420p -f v4l2 %3")
-            .arg(image.width()).arg(image.height()).arg(m_virtualCameraDevice);
+            .arg(out.width()).arg(out.height()).arg(m_virtualCameraDevice);
         m_virtualCameraProcess.start("ffmpeg", QProcess::splitCommand(args));
         if (!m_virtualCameraProcess.waitForStarted(1500)) {
             setError(tr("Could not feed the virtual camera: %1").arg(m_virtualCameraProcess.errorString()));
@@ -796,7 +827,7 @@ void Backend::updateVirtualCamera(const QImage &image)
             return;
         }
     }
-    m_virtualCameraProcess.write(reinterpret_cast<const char *>(image.constBits()), int(image.sizeInBytes()));
+    m_virtualCameraProcess.write(reinterpret_cast<const char *>(out.constBits()), int(out.sizeInBytes()));
 }
 
 void Backend::setVirtualCamera(bool active)
@@ -843,11 +874,16 @@ void Backend::setMicMode(const QString &mode)
 // QMediaRecorder, which has no DSP hook, so modes apply to streams.
 QString Backend::micFilterArgs() const
 {
+    QString chain;
     if (m_micMode == "noise-cancel")
-        return QStringLiteral("highpass=f=100,afftdn=nf=-25");
-    if (m_micMode == "voice-live")
-        return QStringLiteral("highpass=f=100,afftdn=nf=-25,dynaudnorm=f=150:g=15");
-    return QStringLiteral("anull");
+        chain = QStringLiteral("highpass=f=100,afftdn=nf=-25");
+    else if (m_micMode == "voice-live")
+        chain = QStringLiteral("highpass=f=100,afftdn=nf=-25,dynaudnorm=f=150:g=15");
+    if (m_audioMuted)
+        chain = chain.isEmpty() ? QStringLiteral("anull,volume=0") : chain + QStringLiteral(",volume=0");
+    else if (m_audioVolume < 1.0)
+        chain = chain.isEmpty() ? QStringLiteral("volume=%1").arg(m_audioVolume) : chain + QStringLiteral(",volume=%1").arg(m_audioVolume);
+    return chain.isEmpty() ? QStringLiteral("anull") : chain;
 }
 
 QString Backend::focusArea() const { return m_focusArea; }
@@ -870,6 +906,43 @@ void Backend::setFocusRect(const QRectF &rect)
         m_focusArea = "custom";
         emit focusAreaChanged();
     }
+}
+
+QString Backend::virtualCameraSize() const { return m_virtualCameraSizeSetting; }
+
+void Backend::setVirtualCameraSize(const QString &size)
+{
+    const QString normalized = size.trimmed();
+    if (normalized == m_virtualCameraSizeSetting)
+        return;
+    m_virtualCameraSizeSetting = normalized;
+    m_virtualCameraSize = QSize(); // restart the feed at the new size
+    emit virtualCameraChanged();
+}
+
+double Backend::audioVolume() const { return m_audioVolume; }
+
+void Backend::setAudioVolume(double volume)
+{
+    const double clamped = qBound(0.0, volume, 1.0);
+    if (qFuzzyCompare(clamped, m_audioVolume))
+        return;
+    m_audioVolume = clamped;
+    if (m_audioInput)
+        m_audioInput->setVolume(float(m_audioVolume));
+    emit audioVolumeChanged();
+}
+
+bool Backend::audioMuted() const { return m_audioMuted; }
+
+void Backend::setAudioMuted(bool muted)
+{
+    if (muted == m_audioMuted)
+        return;
+    m_audioMuted = muted;
+    if (m_audioInput)
+        m_audioInput->setMuted(m_audioMuted);
+    emit audioMutedChanged();
 }
 
 void Backend::setFocusPoint(qreal x, qreal y)

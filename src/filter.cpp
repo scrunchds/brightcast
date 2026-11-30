@@ -32,7 +32,7 @@ FilterRegistry::FilterRegistry(QObject *parent)
 
 QStringList FilterRegistry::availableFilters() const
 {
-    return {"brightness", "contrast", "saturation", "sharpen", "blur", "chromaKey", "smooth", "whiteboard", "lut"};
+    return {"brightness", "contrast", "saturation", "sharpen", "blur", "chromaKey", "smooth", "whiteboard", "watermark", "lut"};
 }
 
 QVariantMap FilterRegistry::defaultsFor(const QString &id) const
@@ -43,6 +43,7 @@ QVariantMap FilterRegistry::defaultsFor(const QString &id) const
     if (id == "chromaKey") return {{"color", QColor(Qt::green).name()}, {"threshold", 0.2}};
     if (id == "smooth") return {{"amount", 0.0}};
     if (id == "whiteboard") return {{"amount", 0.0}};
+    if (id == "watermark") return {{"path", QString()}, {"opacity", 0.35}, {"corner", "bottom-right"}, {"scale", 0.18}};
     if (id == "lut") return {{"path", QString()}};
     return {{"amount", 0.0}};
 }
@@ -92,6 +93,34 @@ QImage FilterRegistry::applyAll(const QImage &image, const QVariantMap &filterPa
         painter.setOpacity(qBound(0.0, smooth, 1.0));
         painter.drawImage(0, 0, blurred);
         painter.end();
+    }
+
+    // Watermark: composite a PNG/JPG logo onto a corner. Applied last so it
+    // sits on top of tone/smoothing/whiteboard changes.
+    const QVariantMap watermark = filterParameters.value("watermark").toMap();
+    const QString watermarkPath = watermark.value("path").toString();
+    if (!watermarkPath.isEmpty()) {
+        QImage logo(watermarkPath);
+        if (!logo.isNull()) {
+            const double scale = qBound(0.02, watermark.value("scale", 0.18).toDouble(), 1.0);
+            const double opacity = qBound(0.05, watermark.value("opacity", 0.35).toDouble(), 1.0);
+            const QSize logoSize = logo.size().scaled(out.width() * scale, out.height() * scale, Qt::KeepAspectRatio);
+            const QString corner = watermark.value("corner", "bottom-right").toString();
+            int x = qMax(0, (out.width() - logoSize.width()) / 2);
+            int y = qMax(0, (out.height() - logoSize.height()) / 2);
+            if (corner.contains("left"))
+                x = qMax(8, out.width() / 50);
+            else if (corner.contains("right"))
+                x = qMax(8, out.width() - logoSize.width() - out.width() / 50);
+            if (corner.contains("top"))
+                y = qMax(8, out.height() / 50);
+            else if (corner.contains("bottom"))
+                y = qMax(8, out.height() - logoSize.height() - out.height() / 50);
+            QPainter painter(&out);
+            painter.setOpacity(opacity);
+            painter.drawImage(QRect(QPoint(x, y), logoSize), logo);
+            painter.end();
+        }
     }
 
     // Whiteboard mode: gray out the scene, stretch the histogram so markers

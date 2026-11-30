@@ -46,6 +46,9 @@ class Backend : public QObject
     Q_PROPERTY(bool virtualCameraActive READ virtualCameraActive NOTIFY virtualCameraChanged)
     Q_PROPERTY(QString micMode READ micMode WRITE setMicMode NOTIFY micModeChanged)
     Q_PROPERTY(QString focusArea READ focusArea WRITE setFocusArea NOTIFY focusAreaChanged)
+    Q_PROPERTY(QString virtualCameraSize READ virtualCameraSize WRITE setVirtualCameraSize NOTIFY virtualCameraChanged)
+    Q_PROPERTY(double audioVolume READ audioVolume WRITE setAudioVolume NOTIFY audioVolumeChanged)
+    Q_PROPERTY(bool audioMuted READ audioMuted WRITE setAudioMuted NOTIFY audioMutedChanged)
     Q_PROPERTY(QString status READ status NOTIFY statusChanged)
 public:
     explicit Backend(QObject *parent = nullptr);
@@ -79,6 +82,12 @@ public:
     QString focusArea() const;
     void setFocusArea(const QString &area);
     void setFocusRect(const QRectF &rect);
+    QString virtualCameraSize() const;
+    void setVirtualCameraSize(const QString &size);
+    double audioVolume() const;
+    void setAudioVolume(double volume);
+    bool audioMuted() const;
+    void setAudioMuted(bool muted);
     QString status() const;
     QImage currentImage() const;
 
@@ -135,6 +144,8 @@ signals:
     void virtualCameraChanged();
     void micModeChanged();
     void focusAreaChanged();
+    void audioVolumeChanged();
+    void audioMutedChanged();
     void statusChanged();
     void error(const QString &message);
 
@@ -155,6 +166,8 @@ private:
     int snapControlValue(const QVariantMap &control, int value) const;
     QImage applyDigitalZoom(const QImage &image) const;
     QImage applyFocusArea(const QImage &image) const;
+    QImage letterboxForVirtualCamera(const QImage &image, const QSize &target) const;
+    QSize virtualCameraTargetSize() const;
     void setZoomWarning(const QString &warning);
     void savePtzPresets() const;
     void refreshVirtualCamera();
@@ -199,6 +212,9 @@ private:
     QString m_micMode = "original";
     QString m_focusArea = "off";
     QRectF m_focusRect;
+    QString m_virtualCameraSizeSetting = "1280x720";
+    double m_audioVolume = 1.0;
+    bool m_audioMuted = false;
     QElapsedTimer m_gestureHoldTimer;
     bool m_gestureHoldActive = false;
     bool m_gestureToggleArmed = true;
