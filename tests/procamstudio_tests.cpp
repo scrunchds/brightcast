@@ -1,10 +1,15 @@
 #include "backend.h"
 #include "filter.h"
+#include "portalfilepicker.h"
 #include "scene.h"
 #include "theme.h"
+#include "translator.h"
 #include "ai/tracker.h"
 
 #include <QPainter>
+#include <QQmlApplicationEngine>
+#include <QQmlContext>
+#include <QQuickWindow>
 #include <QSignalSpy>
 #include <QTemporaryDir>
 #include <QtTest>
@@ -110,6 +115,42 @@ private slots:
         backend.setDigitalZoom(0.5);
         QCOMPARE(backend.digitalZoom(), 1.0);
         QVERIFY(!backend.removePtzPreset(-1));
+    }
+
+    void aiModeComboBoxDrivesBackend()
+    {
+        Backend backend;
+        Theme theme;
+        Translator translator;
+        PortalFilePicker filePicker;
+        QQmlApplicationEngine engine;
+        engine.addImageProvider("preview", new PreviewImageProvider(&backend));
+        engine.rootContext()->setContextProperty("backend", &backend);
+        engine.rootContext()->setContextProperty("theme", &theme);
+        engine.rootContext()->setContextProperty("translator", &translator);
+        engine.rootContext()->setContextProperty("filePicker", &filePicker);
+        engine.load(QUrl(QStringLiteral("qrc:/Main.qml")));
+        QVERIFY(!engine.rootObjects().isEmpty());
+        auto *window = qobject_cast<QQuickWindow *>(engine.rootObjects().constFirst());
+        QVERIFY(window);
+
+        // The Material style ComboBox reports a generated class name
+        // (ComboBox_QMLTYPE_N), so find the control by objectName instead.
+        QObject *combo = window->findChild<QObject *>(QStringLiteral("aiMode"));
+        QVERIFY2(combo, "aiMode ComboBox not found in Main.qml");
+        QMetaObject::invokeMethod(combo, "forceActiveFocus");
+
+        // Down/Up move currentIndex while the popup is closed; Return
+        // activates the highlighted item and emits activated(currentIndex).
+        QTest::keyClick(window, Qt::Key_Down);
+        QTest::keyClick(window, Qt::Key_Return);
+        QTRY_COMPARE(backend.aiTrackingMode(), 1);
+
+        // Switching to another mode drops the stale result.
+        QTest::keyClick(window, Qt::Key_Up);
+        QTest::keyClick(window, Qt::Key_Return);
+        QTRY_COMPARE(backend.aiTrackingMode(), 0);
+        QVERIFY(backend.trackingResult().isEmpty());
     }
 };
 

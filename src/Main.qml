@@ -134,6 +134,7 @@ ApplicationWindow {
                     Label { text: trText("AI Tracking"); font.bold: true }
                     ComboBox {
                         id: aiMode
+                        objectName: "aiMode"
                         Layout.fillWidth: true
                         model: [trText("Off"), trText("Face Auto-Frame"), trText("Body Auto-Frame"), trText("Gesture Control")]
                         currentIndex: backend.aiTrackingMode

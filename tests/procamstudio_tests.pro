@@ -29,4 +29,5 @@ HEADERS += \
     ../src/ai/tracker.h
 
 INCLUDEPATH += ../src ../src/ai
+RESOURCES += ../src/resources.qrc
 QMAKE_CXXFLAGS += -Wall -Wextra -Wpedantic

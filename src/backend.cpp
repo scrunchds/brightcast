@@ -291,6 +291,12 @@ void Backend::setAITracking(int mode)
     if (m_tracker.mode() == mode)
         return;
     m_tracker.setMode(mode);
+    // Manual (Off) must drop the last bbox immediately, and any mode switch
+    // must not keep showing a result detected under the previous mode.
+    m_trackingResult.clear();
+    m_gestureHoldActive = false;
+    m_gestureToggleArmed = true;
+    emit trackingResultChanged();
     emit aiTrackingChanged();
 }
 
