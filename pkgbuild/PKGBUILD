@@ -1,6 +1,6 @@
 # Maintainer: Dustin <dustin@local>
 pkgname=brightcast
-pkgver=1.0.0
+pkgver=0.1.0
 pkgrel=1
 pkgdesc="Hardware-agnostic webcam studio for Omarchy"
 arch=('x86_64')

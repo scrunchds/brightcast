@@ -1,6 +1,6 @@
 # Maintainer: Dustin <KingdomProgram@proton.me>
 pkgname=brightcast
-pkgver=1.0.0
+pkgver=0.1.0
 pkgrel=1
 pkgdesc="Hardware-agnostic webcam studio for Omarchy: multi-device capture, scenes, filters, recording, RTMP streaming, PTZ and AI tracking"
 arch=('x86_64')
