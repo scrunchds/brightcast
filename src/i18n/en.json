@@ -52,5 +52,14 @@
   "Digital Zoom": "Digital Zoom",
   "Preset name": "Preset name",
   "Save Preset": "Save Preset",
-  "Remove": "Remove"
+  "Remove": "Remove",
+  "Camera Controls": "Camera Controls",
+  "These settings drive the camera hardware directly": "These settings drive the camera hardware directly",
+  "No camera controls exposed": "No camera controls exposed",
+  "Reset Camera Controls": "Reset Camera Controls",
+  "Enable": "Enable",
+  "Beauty / Skin Smoothing": "Beauty / Skin Smoothing",
+  "Smooth": "Smooth",
+  "Record Screen": "Record Screen",
+  "Stop Screen Rec": "Stop Screen Rec"
 }

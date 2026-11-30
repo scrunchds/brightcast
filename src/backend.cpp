@@ -10,6 +10,8 @@
 #include <QRegularExpression>
 #include <QSettings>
 
+#include <csignal>
+
 Backend::Backend(QObject *parent)
     : QObject(parent)
 {
@@ -44,6 +46,7 @@ Backend::Backend(QObject *parent)
 
 Backend::~Backend()
 {
+    stopScreenRecording();
     stopStream();
     stopRecording();
     stopPreview();
@@ -76,6 +79,7 @@ void Backend::setCurrentVideoDevice(const QString &device)
     m_currentVideoDevice = device;
     emit currentDevicesChanged();
     refreshPTZ();
+    refreshCameraControls();
 }
 
 void Backend::setCurrentAudioDevice(const QString &device)
@@ -121,6 +125,7 @@ void Backend::refreshDevices()
         m_currentAudioDevice = m_audioDevices.first();
     emit devicesChanged();
     refreshPTZ();
+    refreshCameraControls();
     emit currentDevicesChanged();
 }
 
@@ -348,10 +353,14 @@ bool Backend::setPTZ(int pan, int tilt, int zoom)
 
 int Backend::snapControl(const QString &key, int value) const
 {
+    return snapControlValue(m_ptzState.value(key).toMap(), value);
+}
+
+int Backend::snapControlValue(const QVariantMap &control, int value) const
+{
     // Drivers silently round values off their step grid back to the previous
     // allowed value (observed on the PIXY: pan_absolute=1000 became 0), so
     // snap every write to min + k*step before sending it.
-    const QVariantMap control = m_ptzState.value(key).toMap();
     if (control.isEmpty())
         return value;
     const int min = control.value("min", 0).toInt();
@@ -452,7 +461,9 @@ QVariantMap Backend::check() const
         {"ptz", m_ptzState},
         {"digitalZoom", m_digitalZoom},
         {"zoomWarning", m_zoomWarning},
-        {"ptzPresets", m_ptzPresets}
+        {"ptzPresets", m_ptzPresets},
+        {"cameraControls", m_cameraControls},
+        {"screenRecorder", !QStandardPaths::findExecutable("wf-recorder").isEmpty()}
     };
 }
 
@@ -583,6 +594,136 @@ void Backend::setZoomWarning(const QString &warning)
 void Backend::savePtzPresets() const
 {
     QSettings().setValue("ptz/presets", m_ptzPresets);
+}
+
+QVariantList Backend::cameraControls() const { return m_cameraControls; }
+bool Backend::screenRecording() const { return m_screenRecording; }
+
+void Backend::refreshCameraControls()
+{
+    const QVariantList next = queryCameraControls();
+    if (m_cameraControls == next)
+        return;
+    m_cameraControls = next;
+    emit cameraControlsChanged();
+}
+
+QVariantList Backend::queryCameraControls() const
+{
+    // Same inventory the PTZ query uses, but keep every V4L2 control so the
+    // UI can show whatever this camera exposes (brightness, white balance,
+    // exposure, focus, ...) instead of a hard-coded subset.
+    QVariantList controls;
+    const QString device = currentVideoDevicePath();
+    if (device.isEmpty() || QStandardPaths::findExecutable("v4l2-ctl").isEmpty())
+        return controls;
+
+    QProcess process;
+    process.start("v4l2-ctl", {"-d", device, "--list-ctrls"});
+    if (!process.waitForFinished(800) || process.exitStatus() != QProcess::NormalExit || process.exitCode() != 0)
+        return controls;
+
+    const QString output = QString::fromUtf8(process.readAllStandardOutput());
+    const QRegularExpression lineRe(R"(^\s*([a-z_0-9]+)\s+0x[0-9a-f]+\s+\((int|bool|menu)\)\s*:\s*min=(-?\d+)\s+max=(-?\d+)\s+step=(-?\d+)\s+default=(-?\d+)\s+value=(-?\d+)(?:\s+flags=([a-z,\- ]*))?$)", QRegularExpression::MultilineOption);
+    auto it = lineRe.globalMatch(output);
+    while (it.hasNext()) {
+        const auto match = it.next();
+        QVariantMap control{
+            {"id", match.captured(1)},
+            {"type", match.captured(2)},
+            {"min", match.captured(3).toInt()},
+            {"max", match.captured(4).toInt()},
+            {"step", qMax(1, match.captured(5).toInt())},
+            {"default", match.captured(6).toInt()},
+            {"value", match.captured(7).toInt()},
+            {"active", !match.captured(8).contains("inactive")}
+        };
+        controls.append(control);
+    }
+    return controls;
+}
+
+bool Backend::setCameraControl(const QString &id, int value)
+{
+    if (m_privateMode) {
+        setError(tr("Private mode is on. Camera controls are disabled."));
+        return false;
+    }
+    refreshCameraControls();
+    for (const QVariant &entry : m_cameraControls) {
+        const QVariantMap control = entry.toMap();
+        if (control.value("id").toString() != id)
+            continue;
+        if (!control.value("active", true).toBool()) {
+            setError(tr("%1 is inactive; switch the related automatic control off first.").arg(id));
+            return false;
+        }
+        if (!setV4l2Control(id, snapControlValue(control, value)))
+            return false;
+        refreshCameraControls();
+        setStatus(tr("Camera control updated: %1").arg(id));
+        return true;
+    }
+    setError(tr("This camera does not expose the %1 control.").arg(id));
+    return false;
+}
+
+bool Backend::resetCameraControls()
+{
+    refreshCameraControls();
+    bool ok = true;
+    for (const QVariant &entry : m_cameraControls) {
+        const QVariantMap control = entry.toMap();
+        if (!control.value("active", true).toBool())
+            continue;
+        if (!setV4l2Control(control.value("id").toString(), control.value("default", 0).toInt()))
+            ok = false;
+    }
+    refreshCameraControls();
+    if (ok)
+        setStatus(tr("Camera controls reset to defaults"));
+    return ok;
+}
+
+bool Backend::startScreenRecording(const QString &path)
+{
+    if (m_screenRecording)
+        stopScreenRecording();
+    if (QStandardPaths::findExecutable("wf-recorder").isEmpty()) {
+        setError(tr("wf-recorder is required for screen recording. Install it with: omarchy-pkg-add wf-recorder"));
+        return false;
+    }
+    const QString target = path.isEmpty()
+        ? (QStandardPaths::writableLocation(QStandardPaths::MoviesLocation) + "/procamstudio-screen-" + QDateTime::currentDateTime().toString("yyyyMMdd-hhmmss") + ".mp4")
+        : path;
+    QDir().mkpath(QFileInfo(target).absolutePath());
+    QFile::remove(target);
+    m_screenRecorder.start("wf-recorder", {"-f", target, "-c", "libx264", "-r", "30"});
+    if (!m_screenRecorder.waitForStarted(2000)) {
+        setError(tr("Could not start wf-recorder: %1").arg(m_screenRecorder.errorString()));
+        return false;
+    }
+    m_screenRecording = true;
+    emit screenRecordingChanged();
+    setStatus(tr("Screen recording to %1").arg(target));
+    return true;
+}
+
+void Backend::stopScreenRecording()
+{
+    if (m_screenRecorder.state() != QProcess::NotRunning) {
+        // wf-recorder finalizes the file on SIGINT; SIGTERM would kill it
+        // without writing the mp4 index.
+        if (m_screenRecorder.processId() > 0)
+            ::kill(m_screenRecorder.processId(), SIGINT);
+        if (!m_screenRecorder.waitForFinished(3000))
+            m_screenRecorder.kill();
+    }
+    if (m_screenRecording) {
+        m_screenRecording = false;
+        emit screenRecordingChanged();
+        setStatus(tr("Screen recording stopped"));
+    }
 }
 
 

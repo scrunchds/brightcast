@@ -92,6 +92,43 @@ private slots:
         QVERIFY(check.contains("digitalZoom"));
         QVERIFY(check.contains("zoomWarning"));
         QVERIFY(check.contains("ptzPresets"));
+        QVERIFY(check.contains("cameraControls"));
+        QVERIFY(check.contains("screenRecorder"));
+    }
+
+    void cameraControlsExposedAndWritable()
+    {
+        Backend backend;
+        const QVariantList controls = backend.check().value("cameraControls").toList();
+        if (controls.isEmpty())
+            QSKIP("No V4L2 camera with controls is connected");
+        bool foundBrightness = false;
+        for (const QVariant &entry : controls) {
+            const QVariantMap control = entry.toMap();
+            if (control.value("id").toString() == "brightness") {
+                foundBrightness = true;
+                QCOMPARE(control.value("type").toString(), QString("int"));
+            }
+        }
+        QVERIFY(foundBrightness);
+        QVERIFY(!backend.setCameraControl("does_not_exist", 1));
+    }
+
+    void smoothFilterBlursWhenEnabled()
+    {
+        FilterRegistry registry;
+        QImage image(64, 64, QImage::Format_RGB32);
+        image.fill(Qt::black);
+        QPainter painter(&image);
+        for (int i = 0; i < 64; i += 2)
+            painter.fillRect(i, 0, 1, 64, Qt::white);
+        painter.end();
+
+        const QImage untouched = registry.applyAll(image, {{"smooth", QVariantMap{{"amount", 0.0}}}});
+        QCOMPARE(untouched.pixel(0, 32), image.pixel(0, 32));
+
+        const QImage smoothed = registry.applyAll(image, {{"smooth", QVariantMap{{"amount", 0.9}}}});
+        QVERIFY2(smoothed.pixel(0, 32) != untouched.pixel(0, 32), "smoothing did not alter a hard edge");
     }
 
     void privateModeBlocksCapture()

@@ -28,6 +28,14 @@ ApplicationWindow {
         backend.setPTZ(ptzValue("pan", "value", 0), ptzValue("tilt", "value", 0), value)
     }
 
+    function cameraMenuLabel(id, value) {
+        if (id === "power_line_frequency")
+            return ["Disabled", "50 Hz", "60 Hz"][value] ?? ("Value " + value)
+        if (id === "auto_exposure")
+            return ["Manual Mode", "Manual Priority", "Aperture Priority", "Auto Exposure"][value] ?? ("Value " + value)
+        return "Value " + value
+    }
+
 
     Shortcut { sequences: ["?"]; context: Qt.ApplicationShortcut; onActivated: helpVisible = !helpVisible }
     Shortcut { sequence: "Q"; context: Qt.ApplicationShortcut; onActivated: recordingGuard.open() }
@@ -51,6 +59,10 @@ ApplicationWindow {
             Label { text: trText("Pro Cam Studio"); font.pixelSize: 18; font.bold: true; Layout.leftMargin: 12 }
             Label { text: backend.status; elide: Text.ElideRight; color: "#bbbbbb"; Layout.fillWidth: true }
             Button { text: backend.recording ? trText("Stop Recording") : trText("Record"); onClicked: backend.recording ? backend.stopRecording() : recordDialog.open() }
+            Button {
+                text: backend.screenRecording ? trText("Stop Screen Rec") : trText("Record Screen")
+                onClicked: backend.screenRecording ? backend.stopScreenRecording() : backend.startScreenRecording("")
+            }
             Button { text: backend.streaming ? trText("Stop Stream") : trText("Stream"); onClicked: backend.streaming ? backend.stopStream() : streamDialog.open() }
             Button {
                 text: backend.privateMode ? trText("Private Mode On") : trText("Private Mode")
@@ -238,6 +250,61 @@ ApplicationWindow {
                             Button { text: trText("Remove"); onClicked: backend.removePtzPreset(index) }
                         }
                     }
+                    Label { text: trText("Camera Controls"); font.bold: true }
+                    Label {
+                        text: backend.cameraControls.length > 0 ? trText("These settings drive the camera hardware directly") : trText("No camera controls exposed")
+                        color: "#bbbbbb"
+                        wrapMode: Text.Wrap
+                        Layout.fillWidth: true
+                    }
+                    Button { text: trText("Reset Camera Controls"); Layout.fillWidth: true; enabled: backend.cameraControls.length > 0 && !backend.privateMode; onClicked: backend.resetCameraControls() }
+                    Repeater {
+                        model: backend.cameraControls
+                        delegate: ColumnLayout {
+                            required property var modelData
+                            readonly property var ctl: modelData
+                            Layout.fillWidth: true
+                            spacing: 2
+                            Label {
+                                text: (ctl.active ? "" : "○ ") + ctl.id + ": " + ctl.value
+                                color: ctl.active ? "#bbbbbb" : "#666666"
+                                font.pixelSize: 12
+                            }
+                            Slider {
+                                visible: ctl.type === "int" && ctl.max > ctl.min
+                                Layout.fillWidth: true
+                                enabled: ctl.active && !backend.privateMode
+                                from: ctl.min
+                                to: ctl.max
+                                stepSize: ctl.step
+                                value: ctl.value
+                                live: false
+                                onMoved: backend.setCameraControl(ctl.id, Math.round(value))
+                            }
+                            CheckBox {
+                                visible: ctl.type === "bool"
+                                enabled: !backend.privateMode
+                                checked: ctl.value === 1
+                                text: trText("Enable")
+                                onToggled: backend.setCameraControl(ctl.id, checked ? 1 : 0)
+                            }
+                            ComboBox {
+                                visible: ctl.type === "menu" && ctl.max > ctl.min
+                                Layout.fillWidth: true
+                                enabled: ctl.active && !backend.privateMode
+                                model: {
+                                    var labels = []
+                                    for (var v = ctl.min; v <= ctl.max; ++v)
+                                        labels.push(cameraMenuLabel(ctl.id, v))
+                                    return labels
+                                }
+                                currentIndex: Math.max(0, ctl.value - ctl.min)
+                                onActivated: backend.setCameraControl(ctl.id, ctl.min + index)
+                            }
+                        }
+                    }
+                    Label { text: trText("Beauty / Skin Smoothing"); font.bold: true }
+                    FilterControl { Layout.fillWidth: true; title: trText("Smooth"); from: 0.0; to: 1.0; value: 0.0; onChanged: backend.setFilter("smooth", {"amount": value}) }
                     FilterControl { Layout.fillWidth: true; title: trText("Brightness"); from: -80; to: 80; value: 0; onChanged: backend.setFilter("brightness", {"amount": value}) }
                     FilterControl { Layout.fillWidth: true; title: trText("Contrast"); from: 0.2; to: 2.0; value: 1.0; onChanged: backend.setFilter("contrast", {"amount": value}) }
                     FilterControl { Layout.fillWidth: true; title: trText("Saturation"); from: 0.0; to: 2.0; value: 1.0; onChanged: backend.setFilter("saturation", {"amount": value}) }

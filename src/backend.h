@@ -39,6 +39,8 @@ class Backend : public QObject
     Q_PROPERTY(double digitalZoom READ digitalZoom WRITE setDigitalZoom NOTIFY digitalZoomChanged)
     Q_PROPERTY(QString zoomWarning READ zoomWarning NOTIFY zoomWarningChanged)
     Q_PROPERTY(QVariantList ptzPresets READ ptzPresets NOTIFY ptzPresetsChanged)
+    Q_PROPERTY(QVariantList cameraControls READ cameraControls NOTIFY cameraControlsChanged)
+    Q_PROPERTY(bool screenRecording READ screenRecording NOTIFY screenRecordingChanged)
     Q_PROPERTY(QString status READ status NOTIFY statusChanged)
 public:
     explicit Backend(QObject *parent = nullptr);
@@ -63,6 +65,8 @@ public:
     double digitalZoom() const;
     QString zoomWarning() const;
     QVariantList ptzPresets() const;
+    QVariantList cameraControls() const;
+    bool screenRecording() const;
     QString status() const;
     QImage currentImage() const;
 
@@ -88,6 +92,11 @@ public:
     Q_INVOKABLE bool savePtzPreset(const QString &name);
     Q_INVOKABLE bool recallPtzPreset(int index);
     Q_INVOKABLE bool removePtzPreset(int index);
+    Q_INVOKABLE void refreshCameraControls();
+    Q_INVOKABLE bool setCameraControl(const QString &id, int value);
+    Q_INVOKABLE bool resetCameraControls();
+    Q_INVOKABLE bool startScreenRecording(const QString &path);
+    Q_INVOKABLE void stopScreenRecording();
     Q_INVOKABLE QString captureScreenshot(const QString &path = QString());
     Q_INVOKABLE QVariantMap check() const;
 
@@ -107,6 +116,8 @@ signals:
     void digitalZoomChanged();
     void zoomWarningChanged();
     void ptzPresetsChanged();
+    void cameraControlsChanged();
+    void screenRecordingChanged();
     void statusChanged();
     void error(const QString &message);
 
@@ -121,8 +132,10 @@ private:
     QString defaultScreenshotPath() const;
     QString currentVideoDevicePath() const;
     QVariantMap queryPtzState() const;
+    QVariantList queryCameraControls() const;
     bool setV4l2Control(const QString &control, int value);
     int snapControl(const QString &key, int value) const;
+    int snapControlValue(const QVariantMap &control, int value) const;
     QImage applyDigitalZoom(const QImage &image) const;
     void setZoomWarning(const QString &warning);
     void savePtzPresets() const;
@@ -154,6 +167,9 @@ private:
     double m_digitalZoom = 1.0;
     QString m_zoomWarning;
     QVariantList m_ptzPresets;
+    QVariantList m_cameraControls;
+    QProcess m_screenRecorder;
+    bool m_screenRecording = false;
     QElapsedTimer m_gestureHoldTimer;
     bool m_gestureHoldActive = false;
     bool m_gestureToggleArmed = true;
