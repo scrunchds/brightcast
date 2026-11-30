@@ -124,8 +124,8 @@ QImage FilterRegistry::applyAll(const QImage &image, const QVariantMap &filterPa
     }
 
     // Whiteboard mode: gray out the scene, stretch the histogram so markers
-    // keep their contrast and the board goes near-white (EMEET Studio-style
-    // transparency enhance, implemented locally).
+    // keep their contrast and the board goes near-white (transparency
+    // enhancement, implemented locally).
     const double whiteboard = filterParameters.value("whiteboard").toMap().value("amount", 0.0).toDouble();
     if (whiteboardMode) {
         QImage enhanced(out.size(), QImage::Format_ARGB32);

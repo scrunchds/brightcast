@@ -199,7 +199,7 @@ private slots:
         QCOMPARE(check.value("privateMode").toBool(), true);
     }
 
-    void digitalZoomClampsToPixyRange()
+    void digitalZoomClampsToSupportedRange()
     {
         Backend backend;
         backend.setDigitalZoom(2.0);

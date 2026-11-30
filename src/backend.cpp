@@ -223,8 +223,8 @@ bool Backend::startStream(const QString &url, const QString &key)
         args << "-f" << "v4l2" << "-i" << deviceId;
     else
         args << "-f" << "lavfi" << "-i" << "testsrc=size=1280x720:rate=30";
-    // Mic audio with the selected processing mode; EMEET-style Live /
-    // Noise-Cancel / Original behaviour implemented as an ffmpeg filter chain.
+    // Mic audio with the selected processing mode; Live / Noise-Cancel /
+    // Original behaviour implemented as an ffmpeg filter chain.
     args << "-f" << "pulse" << "-i" << "default"
          << "-filter:a" << micFilterArgs()
          << "-c:a" << "aac" << "-b:a" << "128k";
@@ -370,7 +370,7 @@ int Backend::snapControl(const QString &key, int value) const
 int Backend::snapControlValue(const QVariantMap &control, int value) const
 {
     // Drivers silently round values off their step grid back to the previous
-    // allowed value (observed on the PIXY: pan_absolute=1000 became 0), so
+    // allowed value (observed on real hardware: pan_absolute=1000 became 0), so
     // snap every write to min + k*step before sending it.
     if (control.isEmpty())
         return value;
@@ -788,7 +788,8 @@ QSize Backend::virtualCameraTargetSize() const
     return QSize();
 }
 
-// Zoom and OBS expect a stable resolution from a virtual camera; when the
+// Video conferencing and streaming apps expect a stable resolution from a
+// virtual camera; when the
 // source frame size differs, letterbox it onto the target instead of
 // restarting the ffmpeg pipe (which looks like a webcam disconnect).
 QImage Backend::letterboxForVirtualCamera(const QImage &image, const QSize &target) const
