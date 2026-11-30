@@ -122,6 +122,7 @@ private:
     QString currentVideoDevicePath() const;
     QVariantMap queryPtzState() const;
     bool setV4l2Control(const QString &control, int value);
+    int snapControl(const QString &key, int value) const;
     QImage applyDigitalZoom(const QImage &image) const;
     void setZoomWarning(const QString &warning);
     void savePtzPresets() const;

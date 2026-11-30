@@ -331,23 +331,47 @@ bool Backend::setPTZ(int pan, int tilt, int zoom)
         return false;
     }
     bool ok = true;
-    if (m_ptzState.contains("pan")) ok = setV4l2Control("pan_absolute", pan) && ok;
-    if (m_ptzState.contains("tilt")) ok = setV4l2Control("tilt_absolute", tilt) && ok;
-    if (m_ptzState.contains("zoom")) ok = setV4l2Control("zoom_absolute", zoom) && ok;
+    if (m_ptzState.contains("pan")) ok = setV4l2Control("pan_absolute", snapControl("pan", pan)) && ok;
+    if (m_ptzState.contains("tilt")) ok = setV4l2Control("tilt_absolute", snapControl("tilt", tilt)) && ok;
+    if (m_ptzState.contains("zoom")) ok = setV4l2Control("zoom_absolute", snapControl("zoom", zoom)) && ok;
     refreshPTZ();
     if (ok)
         setStatus(tr("PTZ updated"));
     return ok;
 }
 
+int Backend::snapControl(const QString &key, int value) const
+{
+    // Drivers silently round values off their step grid back to the previous
+    // allowed value (observed on the PIXY: pan_absolute=1000 became 0), so
+    // snap every write to min + k*step before sending it.
+    const QVariantMap control = m_ptzState.value(key).toMap();
+    if (control.isEmpty())
+        return value;
+    const int min = control.value("min", 0).toInt();
+    const int max = control.value("max", 0).toInt();
+    const int step = qMax(1, control.value("step", 1).toInt());
+    const int snapped = min + qRound(double(qBound(min, value, max) - min) / step) * step;
+    return qBound(min, snapped, max);
+}
+
 bool Backend::adjustPTZ(int panDelta, int tiltDelta, int zoomDelta)
 {
     refreshPTZ();
+    // Quantize deltas to whole steps so each press moves at least one step,
+    // never to a value the driver would round away.
+    const auto stepDelta = [this](const QString &key, int delta) {
+        const int step = qMax(1, m_ptzState.value(key).toMap().value("step", 1).toInt());
+        if (delta == 0)
+            return 0;
+        const int magnitude = qMax(step, qAbs(delta) / step * step);
+        return delta < 0 ? -magnitude : magnitude;
+    };
     const auto clampControl = [this](const QString &key, int delta) {
         const QVariantMap control = m_ptzState.value(key).toMap();
         return qBound(control.value("min", 0).toInt(), control.value("value", 0).toInt() + delta, control.value("max", 0).toInt());
     };
-    return setPTZ(clampControl("pan", panDelta), clampControl("tilt", tiltDelta), clampControl("zoom", zoomDelta));
+    return setPTZ(clampControl("pan", stepDelta("pan", panDelta)), clampControl("tilt", stepDelta("tilt", tiltDelta)), clampControl("zoom", stepDelta("zoom", zoomDelta)));
 }
 
 bool Backend::resetPTZ()

@@ -165,13 +165,13 @@ ApplicationWindow {
                         Layout.fillWidth: true
                         enabled: backend.ptzState.available && !backend.privateMode
                         Item { Layout.fillWidth: true }
-                        Button { text: "↑"; Layout.fillWidth: true; onClicked: backend.adjustPTZ(0, 1000, 0) }
+                        Button { text: "↑"; Layout.fillWidth: true; onClicked: backend.adjustPTZ(0, ptzValue("tilt", "step", 3600) * 10, 0) }
                         Item { Layout.fillWidth: true }
-                        Button { text: "←"; Layout.fillWidth: true; onClicked: backend.adjustPTZ(-1000, 0, 0) }
+                        Button { text: "←"; Layout.fillWidth: true; onClicked: backend.adjustPTZ(-ptzValue("pan", "step", 3600) * 10, 0, 0) }
                         Button { text: trText("Reset"); Layout.fillWidth: true; onClicked: backend.resetPTZ() }
-                        Button { text: "→"; Layout.fillWidth: true; onClicked: backend.adjustPTZ(1000, 0, 0) }
+                        Button { text: "→"; Layout.fillWidth: true; onClicked: backend.adjustPTZ(ptzValue("pan", "step", 3600) * 10, 0, 0) }
                         Item { Layout.fillWidth: true }
-                        Button { text: "↓"; Layout.fillWidth: true; onClicked: backend.adjustPTZ(0, -1000, 0) }
+                        Button { text: "↓"; Layout.fillWidth: true; onClicked: backend.adjustPTZ(0, -ptzValue("tilt", "step", 3600) * 10, 0) }
                         Item { Layout.fillWidth: true }
                     }
                     RowLayout {
