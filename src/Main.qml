@@ -206,6 +206,37 @@ ApplicationWindow {
                         color: "#bbbbbb"
                         Layout.fillWidth: true
                     }
+                    Label {
+                        text: backend.zoomWarning
+                        visible: backend.zoomWarning.length > 0
+                        color: theme.accent
+                        wrapMode: Text.Wrap
+                        Layout.fillWidth: true
+                    }
+                    Label { text: trText("Digital Zoom"); font.bold: true }
+                    Slider {
+                        Layout.fillWidth: true
+                        from: 1.0
+                        to: 1.5
+                        stepSize: 0.05
+                        value: backend.digitalZoom
+                        live: false
+                        onMoved: backend.setDigitalZoom(value)
+                    }
+                    Label { text: backend.digitalZoom.toFixed(2) + "×"; color: "#bbbbbb" }
+                    RowLayout {
+                        Layout.fillWidth: true
+                        TextField { id: ptzPresetName; Layout.fillWidth: true; placeholderText: trText("Preset name") }
+                        Button { text: trText("Save Preset"); enabled: backend.ptzState.available; onClicked: { backend.savePtzPreset(ptzPresetName.text); ptzPresetName.text = "" } }
+                    }
+                    Repeater {
+                        model: backend.ptzPresets
+                        RowLayout {
+                            width: parent ? parent.width : 300
+                            Button { text: modelData.name; Layout.fillWidth: true; onClicked: backend.recallPtzPreset(index) }
+                            Button { text: trText("Remove"); onClicked: backend.removePtzPreset(index) }
+                        }
+                    }
                     FilterControl { Layout.fillWidth: true; title: trText("Brightness"); from: -80; to: 80; value: 0; onChanged: backend.setFilter("brightness", {"amount": value}) }
                     FilterControl { Layout.fillWidth: true; title: trText("Contrast"); from: 0.2; to: 2.0; value: 1.0; onChanged: backend.setFilter("contrast", {"amount": value}) }
                     FilterControl { Layout.fillWidth: true; title: trText("Saturation"); from: 0.0; to: 2.0; value: 1.0; onChanged: backend.setFilter("saturation", {"amount": value}) }

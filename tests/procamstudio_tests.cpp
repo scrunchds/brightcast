@@ -84,6 +84,9 @@ private slots:
         QVERIFY(check.contains("ffmpeg"));
         QVERIFY(check.contains("modelsAvailable"));
         QVERIFY(check.contains("ptz"));
+        QVERIFY(check.contains("digitalZoom"));
+        QVERIFY(check.contains("zoomWarning"));
+        QVERIFY(check.contains("ptzPresets"));
     }
 
     void privateModeBlocksCapture()
@@ -97,6 +100,16 @@ private slots:
         QVERIFY(!backend.resetPTZ());
         const QVariantMap check = backend.check();
         QCOMPARE(check.value("privateMode").toBool(), true);
+    }
+
+    void digitalZoomClampsToPixyRange()
+    {
+        Backend backend;
+        backend.setDigitalZoom(2.0);
+        QCOMPARE(backend.digitalZoom(), 1.5);
+        backend.setDigitalZoom(0.5);
+        QCOMPARE(backend.digitalZoom(), 1.0);
+        QVERIFY(!backend.removePtzPreset(-1));
     }
 };
 

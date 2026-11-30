@@ -48,5 +48,9 @@
   "Zoom Out": "Zoom Out",
   "Zoom In": "Zoom In",
   "Zoom": "Zoom",
-  "Zoom not available": "Zoom not available"
+  "Zoom not available": "Zoom not available",
+  "Digital Zoom": "Digital Zoom",
+  "Preset name": "Preset name",
+  "Save Preset": "Save Preset",
+  "Remove": "Remove"
 }

@@ -36,6 +36,9 @@ class Backend : public QObject
     Q_PROPERTY(bool gestureTrackingActive READ gestureTrackingActive NOTIFY gestureTrackingActiveChanged)
     Q_PROPERTY(bool privateMode READ privateMode WRITE setPrivateMode NOTIFY privateModeChanged)
     Q_PROPERTY(QVariantMap ptzState READ ptzState NOTIFY ptzStateChanged)
+    Q_PROPERTY(double digitalZoom READ digitalZoom WRITE setDigitalZoom NOTIFY digitalZoomChanged)
+    Q_PROPERTY(QString zoomWarning READ zoomWarning NOTIFY zoomWarningChanged)
+    Q_PROPERTY(QVariantList ptzPresets READ ptzPresets NOTIFY ptzPresetsChanged)
     Q_PROPERTY(QString status READ status NOTIFY statusChanged)
 public:
     explicit Backend(QObject *parent = nullptr);
@@ -57,6 +60,9 @@ public:
     bool gestureTrackingActive() const;
     bool privateMode() const;
     QVariantMap ptzState() const;
+    double digitalZoom() const;
+    QString zoomWarning() const;
+    QVariantList ptzPresets() const;
     QString status() const;
     QImage currentImage() const;
 
@@ -78,6 +84,10 @@ public:
     Q_INVOKABLE bool setPTZ(int pan, int tilt, int zoom);
     Q_INVOKABLE bool adjustPTZ(int panDelta, int tiltDelta, int zoomDelta);
     Q_INVOKABLE bool resetPTZ();
+    Q_INVOKABLE void setDigitalZoom(double zoom);
+    Q_INVOKABLE bool savePtzPreset(const QString &name);
+    Q_INVOKABLE bool recallPtzPreset(int index);
+    Q_INVOKABLE bool removePtzPreset(int index);
     Q_INVOKABLE QString captureScreenshot(const QString &path = QString());
     Q_INVOKABLE QVariantMap check() const;
 
@@ -94,6 +104,9 @@ signals:
     void gestureTrackingActiveChanged();
     void privateModeChanged();
     void ptzStateChanged();
+    void digitalZoomChanged();
+    void zoomWarningChanged();
+    void ptzPresetsChanged();
     void statusChanged();
     void error(const QString &message);
 
@@ -109,6 +122,9 @@ private:
     QString currentVideoDevicePath() const;
     QVariantMap queryPtzState() const;
     bool setV4l2Control(const QString &control, int value);
+    QImage applyDigitalZoom(const QImage &image) const;
+    void setZoomWarning(const QString &warning);
+    void savePtzPresets() const;
 
     QMediaDevices m_devices;
     QStringList m_videoDevices;
@@ -134,6 +150,12 @@ private:
     QVariantMap m_trackingResult;
     bool m_gestureTrackingActive = true;
     QElapsedTimer m_gestureCooldown;
+    double m_digitalZoom = 1.0;
+    QString m_zoomWarning;
+    QVariantList m_ptzPresets;
+    QElapsedTimer m_gestureHoldTimer;
+    bool m_gestureHoldActive = false;
+    bool m_gestureToggleArmed = true;
     QVariantMap m_ptzState;
     QString m_status;
 };

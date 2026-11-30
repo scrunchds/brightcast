@@ -8,6 +8,7 @@
 #include <QJsonObject>
 #include <QStandardPaths>
 #include <QRegularExpression>
+#include <QSettings>
 
 Backend::Backend(QObject *parent)
     : QObject(parent)
@@ -32,6 +33,9 @@ Backend::Backend(QObject *parent)
         m_streaming = false;
         emit streamingStateChanged();
     });
+    const QVariant savedPresets = QSettings().value("ptz/presets");
+    if (savedPresets.canConvert<QVariantList>())
+        m_ptzPresets = savedPresets.toList();
     m_gestureCooldown.start();
     refreshDevices();
     m_currentScene = m_scenes.sceneIdAt(0);
@@ -59,6 +63,9 @@ QVariantMap Backend::trackingResult() const { return m_trackingResult; }
 bool Backend::gestureTrackingActive() const { return m_gestureTrackingActive; }
 bool Backend::privateMode() const { return m_privateMode; }
 QVariantMap Backend::ptzState() const { return m_ptzState; }
+double Backend::digitalZoom() const { return m_digitalZoom; }
+QString Backend::zoomWarning() const { return m_zoomWarning; }
+QVariantList Backend::ptzPresets() const { return m_ptzPresets; }
 QString Backend::status() const { return m_status; }
 QImage Backend::currentImage() const { return m_currentImage; }
 
@@ -353,6 +360,51 @@ bool Backend::resetPTZ()
     return setPTZ(defaultValue("pan"), defaultValue("tilt"), defaultValue("zoom"));
 }
 
+void Backend::setDigitalZoom(double zoom)
+{
+    zoom = qBound(1.0, zoom, 1.5);
+    if (qFuzzyCompare(m_digitalZoom, zoom))
+        return;
+    m_digitalZoom = zoom;
+    if (zoom > 1.0)
+        setZoomWarning(tr("Digital zoom is cropping the preview up to 1.5x."));
+    emit digitalZoomChanged();
+}
+
+bool Backend::savePtzPreset(const QString &name)
+{
+    refreshPTZ();
+    if (!m_ptzState.value("available").toBool())
+        return false;
+    const QString presetName = name.trimmed().isEmpty() ? tr("Preset %1").arg(m_ptzPresets.size() + 1) : name.trimmed();
+    const QVariantMap preset{{"name", presetName}, {"pan", m_ptzState.value("pan").toMap().value("value", 0)}, {"tilt", m_ptzState.value("tilt").toMap().value("value", 0)}, {"zoom", m_ptzState.value("zoom").toMap().value("value", 0)}, {"digitalZoom", m_digitalZoom}};
+    m_ptzPresets.append(preset);
+    savePtzPresets();
+    emit ptzPresetsChanged();
+    setStatus(tr("PTZ preset saved"));
+    return true;
+}
+
+bool Backend::recallPtzPreset(int index)
+{
+    if (index < 0 || index >= m_ptzPresets.size())
+        return false;
+    const QVariantMap preset = m_ptzPresets.at(index).toMap();
+    setDigitalZoom(preset.value("digitalZoom", 1.0).toDouble());
+    return setPTZ(preset.value("pan", 0).toInt(), preset.value("tilt", 0).toInt(), preset.value("zoom", 0).toInt());
+}
+
+bool Backend::removePtzPreset(int index)
+{
+    if (index < 0 || index >= m_ptzPresets.size())
+        return false;
+    m_ptzPresets.removeAt(index);
+    savePtzPresets();
+    emit ptzPresetsChanged();
+    return true;
+}
+
+
 QVariantMap Backend::check() const
 {
     QVariantList video;
@@ -367,7 +419,10 @@ QVariantMap Backend::check() const
         {"modelDirectory", m_tracker.modelDirectory()},
         {"gestureToggle", true},
         {"privateMode", m_privateMode},
-        {"ptz", m_ptzState}
+        {"ptz", m_ptzState},
+        {"digitalZoom", m_digitalZoom},
+        {"zoomWarning", m_zoomWarning},
+        {"ptzPresets", m_ptzPresets}
     };
 }
 
@@ -378,16 +433,31 @@ void Backend::onFrameChanged(const QVideoFrame &frame)
     QImage image = frame.toImage();
     if (image.isNull())
         return;
+    if (image.width() >= 3840 || image.height() >= 2160)
+        setZoomWarning(tr("Hardware zoom is unavailable at 4K; use Digital Zoom instead."));
+    else if (image.width() == 1920 && image.height() == 1080)
+        setZoomWarning(tr("Hardware zoom may be unavailable at 1080p60; use Digital Zoom if the camera ignores zoom."));
+    image = applyDigitalZoom(image);
     image = m_filters.applyAll(image, m_filterParams);
     m_currentImage = image;
     ++m_frameRevision;
     if (m_tracker.mode() != AITracker::Off) {
         const QVariantMap result = m_tracker.processImage(image);
-        if (m_tracker.mode() == AITracker::GestureControl && result.value("gesture").toString() == "open-palm-toggle" && m_gestureCooldown.elapsed() > 1500) {
-            m_gestureTrackingActive = !m_gestureTrackingActive;
-            m_gestureCooldown.restart();
-            emit gestureTrackingActiveChanged();
-            setStatus(m_gestureTrackingActive ? tr("Gesture enabled tracking") : tr("Gesture paused tracking"));
+        const bool toggleGesture = m_tracker.mode() == AITracker::GestureControl && result.value("gesture").toString() == "open-palm-toggle";
+        if (toggleGesture && m_gestureToggleArmed) {
+            if (!m_gestureHoldActive) {
+                m_gestureHoldActive = true;
+                m_gestureHoldTimer.restart();
+            } else if (m_gestureHoldTimer.elapsed() >= 2000) {
+                m_gestureTrackingActive = !m_gestureTrackingActive;
+                m_gestureToggleArmed = false;
+                m_gestureHoldActive = false;
+                emit gestureTrackingActiveChanged();
+                setStatus(m_gestureTrackingActive ? tr("Gesture enabled tracking") : tr("Gesture paused tracking"));
+            }
+        } else if (!toggleGesture) {
+            m_gestureHoldActive = false;
+            m_gestureToggleArmed = true;
         }
         if (m_tracker.mode() == AITracker::GestureControl && !m_gestureTrackingActive) {
             m_trackingResult.insert("valid", false);
@@ -460,6 +530,29 @@ bool Backend::setV4l2Control(const QString &control, int value)
         return false;
     }
     return true;
+}
+
+QImage Backend::applyDigitalZoom(const QImage &image) const
+{
+    if (image.isNull() || m_digitalZoom <= 1.0)
+        return image;
+    const int croppedWidth = qMax(1, int(image.width() / m_digitalZoom));
+    const int croppedHeight = qMax(1, int(image.height() / m_digitalZoom));
+    const QRect crop((image.width() - croppedWidth) / 2, (image.height() - croppedHeight) / 2, croppedWidth, croppedHeight);
+    return image.copy(crop).scaled(image.size(), Qt::KeepAspectRatio, Qt::SmoothTransformation);
+}
+
+void Backend::setZoomWarning(const QString &warning)
+{
+    if (m_zoomWarning == warning)
+        return;
+    m_zoomWarning = warning;
+    emit zoomWarningChanged();
+}
+
+void Backend::savePtzPresets() const
+{
+    QSettings().setValue("ptz/presets", m_ptzPresets);
 }
 
 
