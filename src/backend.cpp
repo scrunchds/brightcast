@@ -3,6 +3,7 @@
 #include <QBuffer>
 #include <QDateTime>
 #include <QDir>
+#include <QFile>
 #include <QFileInfo>
 #include <QJsonArray>
 #include <QJsonObject>
@@ -115,11 +116,29 @@ void Backend::setPrivateMode(bool enabled)
 }
 
 
+static bool nodeHasControl(const QString &node, const QByteArray &control)
+{
+    if (node.isEmpty() || QStandardPaths::findExecutable("v4l2-ctl").isEmpty())
+        return false;
+    QProcess process;
+    process.start("v4l2-ctl", {"-d", node, "--list-ctrls"});
+    if (!process.waitForFinished(800) || process.exitStatus() != QProcess::NormalExit)
+        return false;
+    return QString::fromUtf8(process.readAllStandardOutput()).contains(control);
+}
+
 void Backend::refreshDevices()
 {
     m_videoDevices.clear();
-    for (const QCameraDevice &device : QMediaDevices::videoInputs())
-        m_videoDevices << device.description();
+    for (const QCameraDevice &device : QMediaDevices::videoInputs()) {
+        QString label = device.description();
+        const QString node = QString::fromUtf8(device.id());
+        // Multi-camera units expose several nodes under one card name; only
+        // the node with pan/tilt/zoom controls is the PTZ camera.
+        if (node.startsWith("/dev/video") && nodeHasControl(node, "pan_absolute"))
+            label += tr(" (PTZ camera)");
+        m_videoDevices << label;
+    }
     m_audioDevices.clear();
     for (const QAudioDevice &device : QMediaDevices::audioInputs())
         m_audioDevices << device.description();
@@ -392,6 +411,35 @@ bool Backend::setPTZ(int pan, int tilt, int zoom)
     return ok;
 }
 
+// These PTZ cameras hide hardware zoom at 4K and 1080p60: the driver accepts
+// the write but the sensor does not crop. The camera may not be streaming yet,
+// so fall back to the selected format string.
+bool Backend::hardwareZoomAvailable() const
+{
+    QSize size;
+    if (m_camera) {
+        const QCameraFormat format = m_camera->cameraFormat();
+        if (!format.isNull())
+            size = format.resolution();
+    }
+    if (size.isEmpty() && !m_currentFormat.isEmpty()) {
+        const int x = m_currentFormat.indexOf('x');
+        if (x > 0) {
+            const int width = m_currentFormat.left(x).toInt();
+            const int height = m_currentFormat.mid(x + 1).section(' ', 0, 0).toInt();
+            if (width > 0 && height > 0)
+                size = QSize(width, height);
+        }
+    }
+    if (size.isEmpty())
+        return true;
+    if (size == QSize(3840, 2160))
+        return false;
+    if (size == QSize(1920, 1080) && m_currentFormat.contains("60fps"))
+        return false;
+    return true;
+}
+
 bool Backend::setPTZZoom(int zoom)
 {
     if (m_privateMode) {
@@ -407,6 +455,15 @@ bool Backend::setPTZZoom(int zoom)
         return false;
     const bool ok = setV4l2Control("zoom_absolute", snapControl("zoom", zoom));
     refreshPTZ();
+    if (!hardwareZoomAvailable()) {
+        // The driver accepts the write at 4K/1080p60 but the sensor does not
+        // crop; mirror the request into the digital zoom path so the user
+        // sees a change on screen.
+        setDigitalZoom(zoom / 100.0);
+        setZoomWarning(tr("Hardware zoom is unavailable at this resolution; digital zoom applied instead."));
+        setStatus(tr("Digital zoom applied (hardware zoom unavailable)"));
+        return ok;
+    }
     if (ok)
         setStatus(tr("PTZ updated"));
     return ok;
@@ -532,7 +589,19 @@ QVariantMap Backend::check() const
         {"focusArea", m_focusArea},
         {"virtualCameraSize", m_virtualCameraSizeSetting},
         {"audioVolume", m_audioVolume},
-        {"audioMuted", m_audioMuted}
+        {"audioMuted", m_audioMuted},
+        {"v4l2Nodes", []() {
+            QVariantList nodes;
+            QDir dev("/dev");
+            const QStringList entries = dev.entryList(QStringList() << "video*", QDir::System, QDir::Name);
+            for (const QString &entry : entries) {
+                QFile nameFile(QStringLiteral("/sys/class/video4linux/%1/name").arg(entry));
+                if (!nameFile.open(QIODevice::ReadOnly))
+                    continue;
+                nodes << QVariantMap{{"node", "/dev/" + entry}, {"name", QString::fromUtf8(nameFile.readAll()).trimmed()}};
+            }
+            return nodes;
+        }()}
     };
 }
 
@@ -586,6 +655,15 @@ QCameraDevice Backend::cameraDeviceForName(const QString &name) const
     for (const QCameraDevice &device : devices) {
         if (device.description() == name)
             return device;
+    }
+    // Device labels may carry capability suffixes such as " (PTZ camera)".
+    const int suffix = name.lastIndexOf(" (");
+    if (suffix > 0) {
+        const QString base = name.left(suffix);
+        for (const QCameraDevice &device : devices) {
+            if (device.description() == base)
+                return device;
+        }
     }
     return devices.isEmpty() ? QCameraDevice{} : devices.first();
 }

@@ -172,6 +172,7 @@ private:
     int snapControl(const QString &key, int value) const;
     int snapControlValue(const QVariantMap &control, int value) const;
     QImage applyDigitalZoom(const QImage &image) const;
+    bool hardwareZoomAvailable() const;
     QImage applyFocusArea(const QImage &image) const;
     QImage letterboxForVirtualCamera(const QImage &image, const QSize &target) const;
     QSize virtualCameraTargetSize() const;
