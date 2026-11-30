@@ -94,6 +94,7 @@ private slots:
         QVERIFY(!backend.startPreview());
         QVERIFY(!backend.startRecording(QString()));
         QVERIFY(!backend.startStream("rtmp://localhost/live", "test"));
+        QVERIFY(!backend.resetPTZ());
         const QVariantMap check = backend.check();
         QCOMPARE(check.value("privateMode").toBool(), true);
     }

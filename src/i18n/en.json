@@ -46,5 +46,7 @@
   "This camera does not expose PTZ controls": "This camera does not expose PTZ controls",
   "Reset": "Reset",
   "Zoom Out": "Zoom Out",
-  "Zoom In": "Zoom In"
+  "Zoom In": "Zoom In",
+  "Zoom": "Zoom",
+  "Zoom not available": "Zoom not available"
 }

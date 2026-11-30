@@ -19,6 +19,15 @@ ApplicationWindow {
     property bool fullscreenPreview: false
 
     function trText(s) { translator.language; return translator.t(s) }
+    function ptzValue(axis, key, fallback) {
+        var axisState = backend.ptzState[axis]
+        return axisState && axisState[key] !== undefined ? axisState[key] : fallback
+    }
+
+    function setZoomValue(value) {
+        backend.setPTZ(ptzValue("pan", "value", 0), ptzValue("tilt", "value", 0), value)
+    }
+
 
     Shortcut { sequences: ["?"]; context: Qt.ApplicationShortcut; onActivated: helpVisible = !helpVisible }
     Shortcut { sequence: "Q"; context: Qt.ApplicationShortcut; onActivated: recordingGuard.open() }
@@ -167,9 +176,35 @@ ApplicationWindow {
                     }
                     RowLayout {
                         Layout.fillWidth: true
-                        enabled: backend.ptzState.available && !backend.privateMode
-                        Button { text: trText("Zoom Out"); Layout.fillWidth: true; onClicked: backend.adjustPTZ(0, 0, -10) }
-                        Button { text: trText("Zoom In"); Layout.fillWidth: true; onClicked: backend.adjustPTZ(0, 0, 10) }
+                        enabled: backend.ptzState.available && backend.ptzState.zoom && !backend.privateMode
+                        Button {
+                            text: trText("Zoom Out")
+                            Layout.fillWidth: true
+                            enabled: ptzValue("zoom", "value", 0) > ptzValue("zoom", "min", 0)
+                            onClicked: backend.adjustPTZ(0, 0, -Math.max(1, ptzValue("zoom", "step", 1) * 5))
+                        }
+                        Button {
+                            text: trText("Zoom In")
+                            Layout.fillWidth: true
+                            enabled: ptzValue("zoom", "value", 0) < ptzValue("zoom", "max", 0)
+                            onClicked: backend.adjustPTZ(0, 0, Math.max(1, ptzValue("zoom", "step", 1) * 5))
+                        }
+                    }
+                    Slider {
+                        id: ptzZoomSlider
+                        Layout.fillWidth: true
+                        enabled: backend.ptzState.available && backend.ptzState.zoom && !backend.privateMode
+                        from: ptzValue("zoom", "min", 0)
+                        to: ptzValue("zoom", "max", 0)
+                        stepSize: ptzValue("zoom", "step", 1)
+                        value: ptzValue("zoom", "value", from)
+                        live: false
+                        onMoved: setZoomValue(Math.round(value))
+                    }
+                    Label {
+                        text: backend.ptzState.zoom ? trText("Zoom") + ": " + ptzValue("zoom", "value", 0) + " / " + ptzValue("zoom", "max", 0) : trText("Zoom not available")
+                        color: "#bbbbbb"
+                        Layout.fillWidth: true
                     }
                     FilterControl { Layout.fillWidth: true; title: trText("Brightness"); from: -80; to: 80; value: 0; onChanged: backend.setFilter("brightness", {"amount": value}) }
                     FilterControl { Layout.fillWidth: true; title: trText("Contrast"); from: 0.2; to: 2.0; value: 1.0; onChanged: backend.setFilter("contrast", {"amount": value}) }
