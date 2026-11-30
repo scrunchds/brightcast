@@ -27,6 +27,12 @@ Copyright (c) 2026 Dustin ("the Developer"). All rights reserved.
    imply endorsement by the Developer. Modified versions must be clearly
    marked as modified.
 
+   No patent license is granted by this license, either explicitly or
+   by implication. The Developer's trademarks and trade names are not
+   licensed under this license; you may not use "Pro Cam Studio" or the
+   Developer's name to market, endorse, or name a derived product
+   without separate written permission.
+
 3. Commercial Use Requires an Agreement With the Developer
 
    Any Commercial Use of the Software REQUIRES a separate, written
@@ -54,6 +60,18 @@ Copyright (c) 2026 Dustin ("the Developer"). All rights reserved.
    protocol facts these projects documented; no third-party source code,
    documentation text, or binary material is redistributed here.
 
+   External AI model files (e.g. `face.onnx`, `pose.onnx`, `gesture.onnx`)
+   are loaded from the user's model directory at runtime and are not part
+   of this Software. You are responsible for obtaining those models and
+   complying with their own licenses.
+
+   Product and company names used in this Software (including EMEET and
+   PIXY) are trademarks of their respective owners; their use here is
+   for identification only and does not imply affiliation, endorsement,
+   or partnership. Pro Cam Studio is an independent project and is not
+   affiliated with, endorsed by, or sponsored by any camera
+   manufacturer.
+
 5. No Warranty
 
    THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
@@ -64,6 +82,21 @@ Copyright (c) 2026 Dustin ("the Developer"). All rights reserved.
 
 6. Termination
 
-   This license terminates automatically if you breach Section 3. Upon
-   termination you must cease all use and destroy all copies of the
-   Software in your possession.
+   This license terminates automatically if you breach any term of this
+   license (including Section 3). Upon termination you must cease all
+   use and destroy all copies of the Software in your possession.
+
+   The Developer may, at their sole discretion, allow you to cure a
+   breach within thirty (30) days of written notice; if you cure the
+   breach within that period, the license is reinstated as of the date
+   of cure. Cure is available once per breach type; repeat breaches
+   terminate permanently.
+
+7. Governing Law and Enforcement
+
+   This license is governed by the laws of the State of North Carolina,
+   United States, without regard to conflict-of-law principles. Any
+   dispute arising from this license shall be brought in the state or
+   federal courts located in Wake County, North Carolina. Breach of
+   Section 3 also constitutes copyright infringement, and the Developer
+   reserves the right to pursue all available remedies.

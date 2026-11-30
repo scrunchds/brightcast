@@ -2,6 +2,20 @@
 
 Pro Cam Studio is a hardware-agnostic webcam studio for Omarchy: multi-device preview, scenes, filters, recording, RTMP streaming, screenshots, Omarchy theme integration, and local subject tracking overlays.
 
+## Features
+
+- **Multi-device capture** — enumerate video inputs (`/dev/video*`) and audio inputs (PulseAudio/PipeWire) and switch between them at runtime.
+- **Scene system** — create, rename, and reorder scenes; each scene stores a video source, audio source, filters, LUT, and transform.
+- **Filters and LUTs** — brightness, contrast, saturation, sharpen, blur, chroma key, and color LUTs, all applied live on the preview.
+- **Recording** — save to MP4 (H.264) via `QMediaRecorder` with configurable quality and resolution.
+- **Streaming** — push an RTMP stream to any endpoint (Twitch, YouTube, custom) using `FFmpeg` underneath.
+- **PTZ controls** — drive pan/tilt/zoom on motorized cameras via standard V4L2 (`v4l2-ctl`), with hardware zoom fallback and digital zoom.
+- **Native camera control** — for EMEET PIXY (USB ID `328f:00c0`), the camera's own tracking, privacy, gesture, and audio DSP controls are exposed directly over HID (see `docs/pixy-protocol-notes.md`).
+- **AI tracking** — local subject tracking with configurable modes (Off, Face, Body, Gesture) using `.onnx` models loaded from the runtime model directory.
+- **Screenshots** — capture the current preview frame to PNG.
+- **Omarchy theme integration** — reads `~/.local/state/omarchy/current/theme/colors.toml` and `hyprctl decoration:rounding` to match the desktop accent color and corner radius.
+- **CLI** — `procamstudio check`, `record`, `stream`, `render`, and `skill install` are all drivable headlessly with `--json` output.
+
 ## Build
 
 ```sh
@@ -42,6 +56,19 @@ procamstudio skill install --json
 ```sh
 ./bin/install
 ```
+
+## Architecture
+
+- `src/` — Qt6 C++ core: backend, theme, scene, filter, PTZ, PIXY HID, AI tracker, portal file picker.
+- `src/components/` — QML UI components.
+- `src/i18n/` — English and Danish translation JSON.
+- `docs/` — project documentation, including the PIXY protocol notes.
+- `tests/` — Qt Test suite.
+- `pkgbuild/` — Arch Linux PKGBUILD and desktop entry.
+
+## Contributing
+
+Contributions are welcome under the terms of the license. Please open an issue before large changes.
 
 ## License
 
