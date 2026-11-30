@@ -40,6 +40,8 @@ Backend::Backend(QObject *parent)
         m_ptzPresets = savedPresets.toList();
     m_gestureCooldown.start();
     refreshDevices();
+    m_virtualCameraDevice = virtualCameraDevicePath();
+    emit virtualCameraChanged();
     m_currentScene = m_scenes.sceneIdAt(0);
     setStatus(tr("Ready"));
 }
@@ -47,6 +49,7 @@ Backend::Backend(QObject *parent)
 Backend::~Backend()
 {
     stopScreenRecording();
+    setVirtualCamera(false);
     stopStream();
     stopRecording();
     stopPreview();
@@ -217,6 +220,11 @@ bool Backend::startStream(const QString &url, const QString &key)
         args << "-f" << "v4l2" << "-i" << deviceId;
     else
         args << "-f" << "lavfi" << "-i" << "testsrc=size=1280x720:rate=30";
+    // Mic audio with the selected processing mode; EMEET-style Live /
+    // Noise-Cancel / Original behaviour implemented as an ffmpeg filter chain.
+    args << "-f" << "pulse" << "-i" << "default"
+         << "-filter:a" << micFilterArgs()
+         << "-c:a" << "aac" << "-b:a" << "128k";
     args << "-f" << "flv" << "-vcodec" << "libx264" << "-preset" << "veryfast" << target;
     m_streamProcess.start("ffmpeg", args);
     if (!m_streamProcess.waitForStarted(1500)) {
@@ -463,7 +471,10 @@ QVariantMap Backend::check() const
         {"zoomWarning", m_zoomWarning},
         {"ptzPresets", m_ptzPresets},
         {"cameraControls", m_cameraControls},
-        {"screenRecorder", !QStandardPaths::findExecutable("wf-recorder").isEmpty()}
+        {"screenRecorder", !QStandardPaths::findExecutable("wf-recorder").isEmpty()},
+        {"virtualCamera", QVariantMap{{"available", virtualCameraAvailable()}, {"active", m_virtualCameraActive}, {"device", m_virtualCameraDevice}}},
+        {"micMode", m_micMode},
+        {"focusArea", m_focusArea}
     };
 }
 
@@ -479,9 +490,11 @@ void Backend::onFrameChanged(const QVideoFrame &frame)
     else if (image.width() == 1920 && image.height() == 1080)
         setZoomWarning(tr("Hardware zoom may be unavailable at 1080p60; use Digital Zoom if the camera ignores zoom."));
     image = applyDigitalZoom(image);
+    image = applyFocusArea(image);
     image = m_filters.applyAll(image, m_filterParams);
     m_currentImage = image;
     ++m_frameRevision;
+    updateVirtualCamera(image);
     if (m_tracker.mode() != AITracker::Off) {
         const QVariantMap result = m_tracker.processImage(image);
         const bool toggleGesture = m_tracker.mode() == AITracker::GestureControl && result.value("gesture").toString() == "open-palm-toggle";
@@ -724,6 +737,162 @@ void Backend::stopScreenRecording()
         emit screenRecordingChanged();
         setStatus(tr("Screen recording stopped"));
     }
+}
+
+bool Backend::virtualCameraAvailable() const { return !m_virtualCameraDevice.isEmpty() && !QStandardPaths::findExecutable("ffmpeg").isEmpty(); }
+bool Backend::virtualCameraActive() const { return m_virtualCameraActive; }
+
+QString Backend::virtualCameraDevicePath() const
+{
+    QDir loopbackDir("/sys/class/video4linux");
+    for (const QString &entry : loopbackDir.entryList(QDir::Dirs | QDir::NoDotAndDotDot)) {
+        QFile nameFile(loopbackDir.filePath(entry + "/name"));
+        if (!nameFile.open(QIODevice::ReadOnly))
+            continue;
+        const QString name = QString::fromUtf8(nameFile.readAll()).simplified();
+        // Exclusive-cap loopback devices report the card label; older builds
+        // report the module name.
+        if (name.contains("v4l2loopback", Qt::CaseInsensitive) || name.contains("ProCamStudio", Qt::CaseInsensitive)) {
+            QString devicePath = "/dev/" + entry;
+            if (QFile::exists(devicePath))
+                return devicePath;
+        }
+    }
+    return QString();
+}
+
+void Backend::refreshVirtualCamera()
+{
+    const QString device = virtualCameraDevicePath();
+    if (device == m_virtualCameraDevice)
+        return;
+    m_virtualCameraDevice = device;
+    if (m_virtualCameraActive && device.isEmpty()) {
+        m_virtualCameraActive = false;
+        setStatus(tr("Virtual camera lost"));
+    }
+    emit virtualCameraChanged();
+}
+
+void Backend::updateVirtualCamera(const QImage &image)
+{
+    if (!m_virtualCameraActive || image.isNull())
+        return;
+    if (m_virtualCameraSize != image.size()) {
+        m_virtualCameraSize = image.size();
+        if (m_virtualCameraProcess.state() != QProcess::NotRunning)
+            m_virtualCameraProcess.terminate();
+        if (!m_virtualCameraProcess.waitForFinished(500))
+            m_virtualCameraProcess.kill();
+        const QString args = QStringLiteral(
+            "-hide_banner -loglevel error -f rawvideo -pix_fmt bgra "
+            "-s %1x%2 -r 30 -i pipe:0 -pix_fmt yuv420p -f v4l2 %3")
+            .arg(image.width()).arg(image.height()).arg(m_virtualCameraDevice);
+        m_virtualCameraProcess.start("ffmpeg", QProcess::splitCommand(args));
+        if (!m_virtualCameraProcess.waitForStarted(1500)) {
+            setError(tr("Could not feed the virtual camera: %1").arg(m_virtualCameraProcess.errorString()));
+            m_virtualCameraActive = false;
+            emit virtualCameraChanged();
+            return;
+        }
+    }
+    m_virtualCameraProcess.write(reinterpret_cast<const char *>(image.constBits()), int(image.sizeInBytes()));
+}
+
+void Backend::setVirtualCamera(bool active)
+{
+    if (active && !virtualCameraAvailable()) {
+        setError(tr("No v4l2loopback device found (modprobe v4l2loopback)"));
+        return;
+    }
+    if (active == m_virtualCameraActive)
+        return;
+    if (active) {
+        if (m_privateMode) {
+            setError(tr("Private mode is on. Virtual camera is disabled."));
+            return;
+        }
+        m_virtualCameraSize = QSize(); // force a fresh pipeline on next frame
+        m_virtualCameraActive = true;
+        setStatus(tr("Virtual camera active on %1").arg(m_virtualCameraDevice));
+    } else {
+        if (m_virtualCameraProcess.state() != QProcess::NotRunning) {
+            m_virtualCameraProcess.terminate();
+            if (!m_virtualCameraProcess.waitForFinished(1000))
+                m_virtualCameraProcess.kill();
+        }
+        m_virtualCameraActive = false;
+        m_virtualCameraSize = QSize();
+        setStatus(tr("Virtual camera stopped"));
+    }
+    emit virtualCameraChanged();
+}
+
+QString Backend::micMode() const { return m_micMode; }
+
+void Backend::setMicMode(const QString &mode)
+{
+    const QString normalized = mode == "noise-cancel" || mode == "voice-live" ? mode : QString("original");
+    if (normalized == m_micMode)
+        return;
+    m_micMode = normalized;
+    emit micModeChanged();
+}
+
+// Audio filter chain fed to the streaming ffmpeg process. Recording uses
+// QMediaRecorder, which has no DSP hook, so modes apply to streams.
+QString Backend::micFilterArgs() const
+{
+    if (m_micMode == "noise-cancel")
+        return QStringLiteral("highpass=f=100,afftdn=nf=-25");
+    if (m_micMode == "voice-live")
+        return QStringLiteral("highpass=f=100,afftdn=nf=-25,dynaudnorm=f=150:g=15");
+    return QStringLiteral("anull");
+}
+
+QString Backend::focusArea() const { return m_focusArea; }
+
+void Backend::setFocusArea(const QString &area)
+{
+    const QString normalized = area == "center" || area == "custom" ? area : QString("off");
+    if (normalized == m_focusArea)
+        return;
+    m_focusArea = normalized;
+    if (normalized == "custom" && m_focusRect.isEmpty())
+        m_focusRect = QRectF(0.3, 0.3, 0.4, 0.4);
+    emit focusAreaChanged();
+}
+
+void Backend::setFocusRect(const QRectF &rect)
+{
+    m_focusRect = QRectF(qBound(0.0, rect.x(), 0.9), qBound(0.0, rect.y(), 0.9), qBound(0.1, rect.width(), 0.9), qBound(0.1, rect.height(), 0.9));
+    if (m_focusArea != "custom") {
+        m_focusArea = "custom";
+        emit focusAreaChanged();
+    }
+}
+
+void Backend::setFocusPoint(qreal x, qreal y)
+{
+    setFocusRect(QRectF(x - 0.2, y - 0.2, 0.4, 0.4));
+}
+
+QImage Backend::applyFocusArea(const QImage &image) const
+{
+    if (image.isNull() || m_focusArea == "off")
+        return image;
+    QRect crop;
+    if (m_focusArea == "center") {
+        const int width = image.width() * 0.75;
+        const int height = image.height() * 0.75;
+        crop = QRect((image.width() - width) / 2, (image.height() - height) / 2, width, height);
+    } else {
+        crop = QRect(int(m_focusRect.x() * image.width()), int(m_focusRect.y() * image.height()), int(m_focusRect.width() * image.width()), int(m_focusRect.height() * image.height()));
+    }
+    crop = crop.intersected(image.rect());
+    if (crop.isEmpty() || crop.size() == image.size())
+        return image;
+    return image.copy(crop).scaled(image.size(), Qt::KeepAspectRatio, Qt::SmoothTransformation);
 }
 
 

@@ -131,6 +131,61 @@ private slots:
         QVERIFY2(smoothed.pixel(0, 32) != untouched.pixel(0, 32), "smoothing did not alter a hard edge");
     }
 
+    void micModeAndFocusAreaSetters()
+    {
+        Backend backend;
+        backend.setMicMode("noise-cancel");
+        QCOMPARE(backend.check().value("micMode").toString(), QString("noise-cancel"));
+        backend.setMicMode("bogus");
+        QCOMPARE(backend.check().value("micMode").toString(), QString("original"));
+
+        const QVariantMap check = backend.check();
+        QVERIFY(check.contains("focusArea"));
+        QVERIFY(check.contains("virtualCamera"));
+        QCOMPARE(check.value("focusArea").toString(), QString("off"));
+
+        backend.setFocusPoint(0.7, 0.4);
+        QCOMPARE(backend.check().value("focusArea").toString(), QString("custom"));
+        backend.setFocusArea("center");
+        QCOMPARE(backend.check().value("focusArea").toString(), QString("center"));
+        backend.setFocusArea("bogus");
+        QCOMPARE(backend.check().value("focusArea").toString(), QString("off"));
+    }
+
+    void virtualCameraTogglesWithoutFrames()
+    {
+        Backend backend;
+        const QVariantMap virtualCam = backend.check().value("virtualCamera").toMap();
+        if (!virtualCam.value("available").toBool())
+            QSKIP("No v4l2loopback device is loaded");
+        QCOMPARE(virtualCam.value("device").toString(), QString("/dev/video20"));
+        QVERIFY(!backend.virtualCameraActive());
+        QVERIFY(backend.check().value("virtualCamera").toMap().value("available").toBool());
+        backend.setVirtualCamera(true);
+        QVERIFY(backend.virtualCameraActive());
+        backend.setVirtualCamera(false);
+        QVERIFY(!backend.virtualCameraActive());
+    }
+
+    void whiteboardFilterStretchesAndDesaturates()
+    {
+        FilterRegistry registry;
+        QImage image(64, 64, QImage::Format_RGB32);
+        image.fill(Qt::blue);
+        image.setPixel(10, 10, qRgb(30, 30, 30));
+        image.setPixel(40, 40, qRgb(200, 200, 200));
+
+        const QImage untouched = registry.applyAll(image, {{"whiteboard", QVariantMap{{"amount", 0.0}}}});
+        QCOMPARE(untouched.pixel(10, 10), image.pixel(10, 10));
+
+        const QImage enhanced = registry.applyAll(image, {{"whiteboard", QVariantMap{{"amount", 1.0}}}});
+        QVERIFY2(enhanced.pixel(10, 10) != untouched.pixel(10, 10), "whiteboard mode did not alter the frame");
+        const QColor low = enhanced.pixel(10, 10);
+        const QColor high = enhanced.pixel(40, 40);
+        QVERIFY(qGray(high.rgb()) > qGray(low.rgb()));
+        QVERIFY(low.red() == low.green() && low.green() == low.blue());
+    }
+
     void privateModeBlocksCapture()
     {
         Backend backend;

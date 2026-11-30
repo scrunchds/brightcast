@@ -63,6 +63,13 @@ ApplicationWindow {
                 text: backend.screenRecording ? trText("Stop Screen Rec") : trText("Record Screen")
                 onClicked: backend.screenRecording ? backend.stopScreenRecording() : backend.startScreenRecording("")
             }
+            Button {
+                text: backend.virtualCameraActive ? trText("Virtual Cam On") : trText("Virtual Cam")
+                checkable: true
+                checked: backend.virtualCameraActive
+                enabled: backend.virtualCameraAvailable && !backend.privateMode
+                onClicked: backend.setVirtualCamera(checked)
+            }
             Button { text: backend.streaming ? trText("Stop Stream") : trText("Stream"); onClicked: backend.streaming ? backend.stopStream() : streamDialog.open() }
             Button {
                 text: backend.privateMode ? trText("Private Mode On") : trText("Private Mode")
@@ -125,6 +132,24 @@ ApplicationWindow {
                 fillMode: Image.PreserveAspectFit
             }
             AITrackingOverlay { anchors.fill: parent; result: backend.trackingResult; sourceSize: Qt.size(preview.paintedWidth, preview.paintedHeight) }
+            MouseArea {
+                anchors.fill: parent
+                visible: backend.focusArea !== "off"
+                cursorShape: backend.focusArea === "custom" ? Qt.CrossHackCursor : Qt.ArrowCursor
+                onClicked: {
+                    if (backend.focusArea !== "custom")
+                        return
+                    // Map the click inside the aspect-fit image back to
+                    // normalized frame coordinates before handing it off.
+                    var ox = (parent.width - preview.paintedWidth) / 2
+                    var oy = (parent.height - preview.paintedHeight) / 2
+                    var nx = (mouse.x - ox) / preview.paintedWidth
+                    var ny = (mouse.y - oy) / preview.paintedHeight
+                    if (nx < 0 || nx > 1 || ny < 0 || ny > 1)
+                        return
+                    backend.setFocusPoint(nx, ny)
+                }
+            }
         }
 
         Rectangle {
@@ -303,8 +328,66 @@ ApplicationWindow {
                             }
                         }
                     }
+                    Label { text: trText("Virtual Camera"); font.bold: true }
+                    Label {
+                        text: backend.virtualCameraAvailable ? trText("Feed the processed preview to the loopback device") : trText("v4l2loopback device not found")
+                        color: "#bbbbbb"
+                        wrapMode: Text.Wrap
+                        Layout.fillWidth: true
+                    }
+                    Button {
+                        text: backend.virtualCameraActive ? trText("Stop Virtual Camera") : trText("Start Virtual Camera")
+                        Layout.fillWidth: true
+                        enabled: backend.virtualCameraAvailable && !backend.privateMode
+                        onClicked: backend.setVirtualCamera(!backend.virtualCameraActive)
+                    }
+                    Label { text: trText("Mic Processing"); font.bold: true }
+                    Label {
+                        text: trText("Applies to streaming audio")
+                        color: "#bbbbbb"
+                        font.pixelSize: 12
+                    }
+                    ComboBox {
+                        Layout.fillWidth: true
+                        textRole: "label"
+                        valueRole: "value"
+                        model: [
+                            { label: trText("Original"), value: "original" },
+                            { label: trText("Noise Cancel"), value: "noise-cancel" },
+                            { label: trText("Voice Live"), value: "voice-live" }
+                        ]
+                        currentIndex: backend.micMode === "noise-cancel" ? 1 : backend.micMode === "voice-live" ? 2 : 0
+                        onActivated: backend.micMode = currentValue
+                    }
+                    Label { text: trText("Focus Area"); font.bold: true }
+                    RowLayout {
+                        Layout.fillWidth: true
+                        Repeater {
+                            model: [
+                                { label: trText("Off"), value: "off" },
+                                { label: trText("Center"), value: "center" },
+                                { label: trText("Custom"), value: "custom" }
+                            ]
+                            delegate: Button {
+                                required property var modelData
+                                text: modelData.label
+                                checkable: true
+                                checked: backend.focusArea === modelData.value
+                                Layout.fillWidth: true
+                                onClicked: backend.setFocusArea(modelData.value)
+                            }
+                        }
+                    }
+                    Label {
+                        text: backend.focusArea === "custom" ? trText("Click the preview to set the focus region") : trText("Crops and re-centers the frame")
+                        color: "#bbbbbb"
+                        wrapMode: Text.Wrap
+                        font.pixelSize: 12
+                        Layout.fillWidth: true
+                    }
                     Label { text: trText("Beauty / Skin Smoothing"); font.bold: true }
                     FilterControl { Layout.fillWidth: true; title: trText("Smooth"); from: 0.0; to: 1.0; value: 0.0; onChanged: backend.setFilter("smooth", {"amount": value}) }
+                    FilterControl { Layout.fillWidth: true; title: trText("Whiteboard"); from: 0.0; to: 1.0; value: 0.0; onChanged: backend.setFilter("whiteboard", {"amount": value}) }
                     FilterControl { Layout.fillWidth: true; title: trText("Brightness"); from: -80; to: 80; value: 0; onChanged: backend.setFilter("brightness", {"amount": value}) }
                     FilterControl { Layout.fillWidth: true; title: trText("Contrast"); from: 0.2; to: 2.0; value: 1.0; onChanged: backend.setFilter("contrast", {"amount": value}) }
                     FilterControl { Layout.fillWidth: true; title: trText("Saturation"); from: 0.0; to: 2.0; value: 1.0; onChanged: backend.setFilter("saturation", {"amount": value}) }

@@ -32,7 +32,7 @@ FilterRegistry::FilterRegistry(QObject *parent)
 
 QStringList FilterRegistry::availableFilters() const
 {
-    return {"brightness", "contrast", "saturation", "sharpen", "blur", "chromaKey", "smooth", "lut"};
+    return {"brightness", "contrast", "saturation", "sharpen", "blur", "chromaKey", "smooth", "whiteboard", "lut"};
 }
 
 QVariantMap FilterRegistry::defaultsFor(const QString &id) const
@@ -42,6 +42,7 @@ QVariantMap FilterRegistry::defaultsFor(const QString &id) const
     if (id == "saturation") return {{"amount", 1.0}};
     if (id == "chromaKey") return {{"color", QColor(Qt::green).name()}, {"threshold", 0.2}};
     if (id == "smooth") return {{"amount", 0.0}};
+    if (id == "whiteboard") return {{"amount", 0.0}};
     if (id == "lut") return {{"path", QString()}};
     return {{"amount", 0.0}};
 }
@@ -59,7 +60,8 @@ QImage FilterRegistry::applyAll(const QImage &image, const QVariantMap &filterPa
 
     const bool toneAdjust = brightness != 0 || !qFuzzyCompare(contrast, 1.0) || !qFuzzyCompare(saturation, 1.0);
     const bool smoothing = smooth > 0.0;
-    if (!toneAdjust && !smoothing)
+    const bool whiteboardMode = filterParameters.value("whiteboard").toMap().value("amount", 0.0).toDouble() > 0.0;
+    if (!toneAdjust && !smoothing && !whiteboardMode)
         return out;
 
     if (toneAdjust) {
@@ -89,6 +91,38 @@ QImage FilterRegistry::applyAll(const QImage &image, const QVariantMap &filterPa
         QPainter painter(&out);
         painter.setOpacity(qBound(0.0, smooth, 1.0));
         painter.drawImage(0, 0, blurred);
+        painter.end();
+    }
+
+    // Whiteboard mode: gray out the scene, stretch the histogram so markers
+    // keep their contrast and the board goes near-white (EMEET Studio-style
+    // transparency enhance, implemented locally).
+    const double whiteboard = filterParameters.value("whiteboard").toMap().value("amount", 0.0).toDouble();
+    if (whiteboardMode) {
+        QImage enhanced(out.size(), QImage::Format_ARGB32);
+        int minV = 255, maxV = 0;
+        for (int y = 0; y < out.height(); y += 2) {
+            const QRgb *line = reinterpret_cast<const QRgb *>(out.constScanLine(y));
+            for (int x = 0; x < out.width(); x += 2) {
+                const int v = qGray(line[x]);
+                minV = qMin(minV, v);
+                maxV = qMax(maxV, v);
+            }
+        }
+        if (maxV <= minV)
+            maxV = qMin(255, minV + 1);
+        const double scale = 255.0 / (maxV - minV);
+        for (int y = 0; y < out.height(); ++y) {
+            const QRgb *src = reinterpret_cast<const QRgb *>(out.constScanLine(y));
+            QRgb *dst = reinterpret_cast<QRgb *>(enhanced.scanLine(y));
+            for (int x = 0; x < out.width(); ++x) {
+                const int v = qBound(0, int((qGray(src[x]) - minV) * scale), 255);
+                dst[x] = qRgba(v, v, v, qAlpha(src[x]));
+            }
+        }
+        QPainter painter(&out);
+        painter.setOpacity(qBound(0.0, whiteboard, 1.0));
+        painter.drawImage(0, 0, enhanced);
         painter.end();
     }
     return out;

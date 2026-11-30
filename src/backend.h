@@ -15,6 +15,7 @@
 #include <QMediaRecorder>
 #include <QProcess>
 #include <QQuickImageProvider>
+#include <QRectF>
 #include <QTimer>
 #include <QUrl>
 #include <QVideoSink>
@@ -41,6 +42,10 @@ class Backend : public QObject
     Q_PROPERTY(QVariantList ptzPresets READ ptzPresets NOTIFY ptzPresetsChanged)
     Q_PROPERTY(QVariantList cameraControls READ cameraControls NOTIFY cameraControlsChanged)
     Q_PROPERTY(bool screenRecording READ screenRecording NOTIFY screenRecordingChanged)
+    Q_PROPERTY(bool virtualCameraAvailable READ virtualCameraAvailable NOTIFY virtualCameraChanged)
+    Q_PROPERTY(bool virtualCameraActive READ virtualCameraActive NOTIFY virtualCameraChanged)
+    Q_PROPERTY(QString micMode READ micMode WRITE setMicMode NOTIFY micModeChanged)
+    Q_PROPERTY(QString focusArea READ focusArea WRITE setFocusArea NOTIFY focusAreaChanged)
     Q_PROPERTY(QString status READ status NOTIFY statusChanged)
 public:
     explicit Backend(QObject *parent = nullptr);
@@ -67,6 +72,13 @@ public:
     QVariantList ptzPresets() const;
     QVariantList cameraControls() const;
     bool screenRecording() const;
+    bool virtualCameraAvailable() const;
+    bool virtualCameraActive() const;
+    QString micMode() const;
+    void setMicMode(const QString &mode);
+    QString focusArea() const;
+    void setFocusArea(const QString &area);
+    void setFocusRect(const QRectF &rect);
     QString status() const;
     QImage currentImage() const;
 
@@ -98,6 +110,8 @@ public:
     Q_INVOKABLE bool startScreenRecording(const QString &path);
     Q_INVOKABLE void stopScreenRecording();
     Q_INVOKABLE QString captureScreenshot(const QString &path = QString());
+    Q_INVOKABLE void setVirtualCamera(bool active);
+    Q_INVOKABLE void setFocusPoint(qreal x, qreal y);
     Q_INVOKABLE QVariantMap check() const;
 
 signals:
@@ -118,6 +132,9 @@ signals:
     void ptzPresetsChanged();
     void cameraControlsChanged();
     void screenRecordingChanged();
+    void virtualCameraChanged();
+    void micModeChanged();
+    void focusAreaChanged();
     void statusChanged();
     void error(const QString &message);
 
@@ -137,8 +154,13 @@ private:
     int snapControl(const QString &key, int value) const;
     int snapControlValue(const QVariantMap &control, int value) const;
     QImage applyDigitalZoom(const QImage &image) const;
+    QImage applyFocusArea(const QImage &image) const;
     void setZoomWarning(const QString &warning);
     void savePtzPresets() const;
+    void refreshVirtualCamera();
+    QString virtualCameraDevicePath() const;
+    void updateVirtualCamera(const QImage &image);
+    QString micFilterArgs() const;
 
     QMediaDevices m_devices;
     QStringList m_videoDevices;
@@ -170,6 +192,13 @@ private:
     QVariantList m_cameraControls;
     QProcess m_screenRecorder;
     bool m_screenRecording = false;
+    QProcess m_virtualCameraProcess;
+    QString m_virtualCameraDevice;
+    bool m_virtualCameraActive = false;
+    QSize m_virtualCameraSize;
+    QString m_micMode = "original";
+    QString m_focusArea = "off";
+    QRectF m_focusRect;
     QElapsedTimer m_gestureHoldTimer;
     bool m_gestureHoldActive = false;
     bool m_gestureToggleArmed = true;
