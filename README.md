@@ -48,6 +48,6 @@ procamstudio skill install --json
 Pro Cam Studio is source-available under the Pro Cam Studio License (see `LICENSE`):
 
 - **Personal / non-commercial use** (private, educational, non-profit): free to use, modify, and redistribute with the license intact.
-- **Commercial use** of any kind — company use, monetized content, products/services, paid or bundled redistribution — **requires a separate written agreement with the developer** before use. Contact: `dustin@omarchy.local`.
+- **Commercial use** of any kind — company use, monetized content, products/services, paid or bundled redistribution — **requires a separate written agreement with the developer** before use. Contact: `KingdomProgram@proton.me`.
 
 Third-party components (Qt, FFmpeg, wf-recorder) remain under their own licenses.
