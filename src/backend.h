@@ -107,6 +107,7 @@ public:
     Q_INVOKABLE void setPrivateMode(bool enabled);
     Q_INVOKABLE void refreshPTZ();
     Q_INVOKABLE bool setPTZ(int pan, int tilt, int zoom);
+    Q_INVOKABLE bool setPTZZoom(int zoom);
     Q_INVOKABLE bool adjustPTZ(int panDelta, int tiltDelta, int zoomDelta);
     Q_INVOKABLE bool resetPTZ();
     Q_INVOKABLE void setDigitalZoom(double zoom);

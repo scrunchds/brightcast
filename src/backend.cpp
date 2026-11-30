@@ -353,9 +353,38 @@ bool Backend::setPTZ(int pan, int tilt, int zoom)
         return false;
     }
     bool ok = true;
-    if (m_ptzState.contains("pan")) ok = setV4l2Control("pan_absolute", snapControl("pan", pan)) && ok;
-    if (m_ptzState.contains("tilt")) ok = setV4l2Control("tilt_absolute", snapControl("tilt", tilt)) && ok;
-    if (m_ptzState.contains("zoom")) ok = setV4l2Control("zoom_absolute", snapControl("zoom", zoom)) && ok;
+    // Only write axes whose value actually changes: redundant writes to
+    // pan_absolute/tilt_absolute can make the camera drift or visibly move
+    // when the user only asked for zoom.
+    const auto writeAxis = [this](const QString &key, const QString &control, int value) {
+        const QVariantMap axis = m_ptzState.value(key).toMap();
+        if (axis.isEmpty() || axis.value("value", value).toInt() == snapControl(key, value))
+            return true;
+        return setV4l2Control(control, snapControl(key, value));
+    };
+    if (m_ptzState.contains("pan")) ok = writeAxis("pan", "pan_absolute", pan) && ok;
+    if (m_ptzState.contains("tilt")) ok = writeAxis("tilt", "tilt_absolute", tilt) && ok;
+    if (m_ptzState.contains("zoom")) ok = writeAxis("zoom", "zoom_absolute", zoom) && ok;
+    refreshPTZ();
+    if (ok)
+        setStatus(tr("PTZ updated"));
+    return ok;
+}
+
+bool Backend::setPTZZoom(int zoom)
+{
+    if (m_privateMode) {
+        setError(tr("Private mode is on. PTZ control is disabled."));
+        return false;
+    }
+    refreshPTZ();
+    if (!m_ptzState.value("available").toBool()) {
+        setError(tr("This camera does not expose PTZ controls."));
+        return false;
+    }
+    if (!m_ptzState.contains("zoom"))
+        return false;
+    const bool ok = setV4l2Control("zoom_absolute", snapControl("zoom", zoom));
     refreshPTZ();
     if (ok)
         setStatus(tr("PTZ updated"));

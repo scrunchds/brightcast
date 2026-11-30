@@ -25,7 +25,7 @@ ApplicationWindow {
     }
 
     function setZoomValue(value) {
-        backend.setPTZ(ptzValue("pan", "value", 0), ptzValue("tilt", "value", 0), value)
+        backend.setPTZZoom(value)
     }
 
     function cameraMenuLabel(id, value) {
