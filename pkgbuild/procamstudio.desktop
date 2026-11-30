@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Pro Cam Studio
+Name[da]=Pro Cam Studio
+Comment=Webcam studio with scenes, recording, streaming, filters, and local tracking
+Comment[da]=Webcamstudie med scener, optagelse, streaming, filtre og lokal sporing
+Exec=procamstudio open
+Icon=procamstudio
+Terminal=false
+Categories=AudioVideo;Video;Recorder;
+StartupWMClass=procamstudio

@@ -1,0 +1,504 @@
+#include "backend.h"
+
+#include <QBuffer>
+#include <QDateTime>
+#include <QDir>
+#include <QFileInfo>
+#include <QJsonArray>
+#include <QJsonObject>
+#include <QStandardPaths>
+#include <QRegularExpression>
+
+Backend::Backend(QObject *parent)
+    : QObject(parent)
+{
+    m_captureSession.setVideoSink(&m_videoSink);
+    m_captureSession.setRecorder(&m_recorder);
+    connect(&m_videoSink, &QVideoSink::videoFrameChanged, this, &Backend::onFrameChanged);
+    connect(&m_devices, &QMediaDevices::videoInputsChanged, this, &Backend::refreshDevices);
+    connect(&m_devices, &QMediaDevices::audioInputsChanged, this, &Backend::refreshDevices);
+    connect(&m_tracker, &AITracker::trackingResultChanged, this, [this](const QVariantMap &result) {
+        m_trackingResult = result;
+        emit trackingResultChanged();
+    });
+    connect(&m_streamProcess, &QProcess::errorOccurred, this, [this](QProcess::ProcessError) {
+        setError(tr("ffmpeg streaming process failed: %1").arg(m_streamProcess.errorString()));
+        m_streaming = false;
+        emit streamingStateChanged();
+    });
+    connect(&m_streamProcess, QOverload<int, QProcess::ExitStatus>::of(&QProcess::finished), this, [this](int code, QProcess::ExitStatus) {
+        if (m_streaming && code != 0)
+            setError(tr("ffmpeg exited with code %1").arg(code));
+        m_streaming = false;
+        emit streamingStateChanged();
+    });
+    m_gestureCooldown.start();
+    refreshDevices();
+    m_currentScene = m_scenes.sceneIdAt(0);
+    setStatus(tr("Ready"));
+}
+
+Backend::~Backend()
+{
+    stopStream();
+    stopRecording();
+    stopPreview();
+}
+
+QStringList Backend::videoDevices() const { return m_videoDevices; }
+QStringList Backend::audioDevices() const { return m_audioDevices; }
+QString Backend::currentVideoDevice() const { return m_currentVideoDevice; }
+QString Backend::currentAudioDevice() const { return m_currentAudioDevice; }
+QString Backend::previewFrame() const { return QStringLiteral("image://preview/current?rev=%1").arg(m_frameRevision); }
+bool Backend::recording() const { return m_recording; }
+bool Backend::streaming() const { return m_streaming; }
+SceneModel *Backend::scenes() { return &m_scenes; }
+QString Backend::currentScene() const { return m_currentScene; }
+int Backend::aiTrackingMode() const { return m_tracker.mode(); }
+QVariantMap Backend::trackingResult() const { return m_trackingResult; }
+bool Backend::gestureTrackingActive() const { return m_gestureTrackingActive; }
+bool Backend::privateMode() const { return m_privateMode; }
+QVariantMap Backend::ptzState() const { return m_ptzState; }
+QString Backend::status() const { return m_status; }
+QImage Backend::currentImage() const { return m_currentImage; }
+
+void Backend::setCurrentVideoDevice(const QString &device)
+{
+    if (m_currentVideoDevice == device)
+        return;
+    m_currentVideoDevice = device;
+    emit currentDevicesChanged();
+    refreshPTZ();
+}
+
+void Backend::setCurrentAudioDevice(const QString &device)
+{
+    if (m_currentAudioDevice == device)
+        return;
+    m_currentAudioDevice = device;
+    emit currentDevicesChanged();
+}
+void Backend::setPrivateMode(bool enabled)
+{
+    if (m_privateMode == enabled)
+        return;
+    m_privateMode = enabled;
+    if (m_privateMode) {
+        stopRecording();
+        stopStream();
+        stopPreview();
+        m_currentImage = QImage();
+        ++m_frameRevision;
+        m_trackingResult.clear();
+        emit frameReadyUrlChanged();
+        emit trackingResultChanged();
+        setStatus(tr("Private mode: camera and microphone off"));
+    } else {
+        setStatus(tr("Private mode off"));
+    }
+    emit privateModeChanged();
+}
+
+
+void Backend::refreshDevices()
+{
+    m_videoDevices.clear();
+    for (const QCameraDevice &device : QMediaDevices::videoInputs())
+        m_videoDevices << device.description();
+    m_audioDevices.clear();
+    for (const QAudioDevice &device : QMediaDevices::audioInputs())
+        m_audioDevices << device.description();
+    if (m_currentVideoDevice.isEmpty() && !m_videoDevices.isEmpty())
+        m_currentVideoDevice = m_videoDevices.first();
+    if (m_currentAudioDevice.isEmpty() && !m_audioDevices.isEmpty())
+        m_currentAudioDevice = m_audioDevices.first();
+    emit devicesChanged();
+    refreshPTZ();
+    emit currentDevicesChanged();
+}
+
+bool Backend::startPreview()
+{
+    if (m_privateMode) {
+        setError(tr("Private mode is on. Camera and microphone stay off."));
+        return false;
+    }
+    stopPreview();
+    const QCameraDevice cameraDevice = cameraDeviceForName(m_currentVideoDevice);
+    if (cameraDevice.isNull()) {
+        setError(tr("No video input is available."));
+        return false;
+    }
+    m_camera.reset(new QCamera(cameraDevice));
+    m_captureSession.setCamera(m_camera.data());
+    const QAudioDevice audioDevice = audioDeviceForName(m_currentAudioDevice);
+    if (!audioDevice.isNull()) {
+        m_audioInput.reset(new QAudioInput(audioDevice));
+        m_captureSession.setAudioInput(m_audioInput.data());
+    }
+    m_camera->start();
+    setStatus(tr("Preview started"));
+    return true;
+}
+
+void Backend::stopPreview()
+{
+    if (m_camera)
+        m_camera->stop();
+    m_captureSession.setCamera(nullptr);
+    m_captureSession.setAudioInput(nullptr);
+    m_audioInput.reset();
+    m_camera.reset();
+    setStatus(tr("Preview stopped"));
+}
+
+bool Backend::startRecording(const QString &path)
+{
+    if (m_privateMode) {
+        setError(tr("Private mode is on. Recording is disabled."));
+        return false;
+    }
+    const QString target = path.isEmpty() ? (QStandardPaths::writableLocation(QStandardPaths::MoviesLocation) + "/procamstudio-" + QDateTime::currentDateTime().toString("yyyyMMdd-hhmmss") + ".mp4") : path;
+    if (!m_camera && !startPreview())
+        return false;
+    QDir().mkpath(QFileInfo(target).absolutePath());
+    m_recorder.setOutputLocation(QUrl::fromLocalFile(target));
+    m_recorder.record();
+    m_recording = true;
+    emit recordingStateChanged();
+    setStatus(tr("Recording to %1").arg(target));
+    return true;
+}
+
+void Backend::stopRecording()
+{
+    if (m_recording)
+        m_recorder.stop();
+    if (m_recording) {
+        m_recording = false;
+        emit recordingStateChanged();
+        setStatus(tr("Recording stopped"));
+    }
+}
+
+bool Backend::startStream(const QString &url, const QString &key)
+{
+    if (m_privateMode) {
+        setError(tr("Private mode is on. Streaming is disabled."));
+        return false;
+    }
+    if (url.trimmed().isEmpty()) {
+        setError(tr("Stream URL is required."));
+        return false;
+    }
+    if (m_streaming)
+        stopStream();
+    const QCameraDevice device = cameraDeviceForName(m_currentVideoDevice);
+    const QString deviceId = QString::fromUtf8(device.id());
+    QString target = url;
+    if (!key.trimmed().isEmpty() && !target.endsWith('/'))
+        target += '/';
+    target += key.trimmed();
+
+    QStringList args;
+    if (deviceId.startsWith("/dev/video"))
+        args << "-f" << "v4l2" << "-i" << deviceId;
+    else
+        args << "-f" << "lavfi" << "-i" << "testsrc=size=1280x720:rate=30";
+    args << "-f" << "flv" << "-vcodec" << "libx264" << "-preset" << "veryfast" << target;
+    m_streamProcess.start("ffmpeg", args);
+    if (!m_streamProcess.waitForStarted(1500)) {
+        setError(tr("Could not start ffmpeg: %1").arg(m_streamProcess.errorString()));
+        return false;
+    }
+    m_streaming = true;
+    emit streamingStateChanged();
+    setStatus(tr("Streaming"));
+    return true;
+}
+
+void Backend::stopStream()
+{
+    if (m_streamProcess.state() != QProcess::NotRunning) {
+        m_streamProcess.terminate();
+        if (!m_streamProcess.waitForFinished(1500))
+            m_streamProcess.kill();
+    }
+    if (m_streaming) {
+        m_streaming = false;
+        emit streamingStateChanged();
+        setStatus(tr("Streaming stopped"));
+    }
+}
+
+bool Backend::switchScene(const QString &id)
+{
+    if (m_currentScene == id)
+        return true;
+    if (m_scenes.scene(id).isEmpty())
+        return false;
+    m_currentScene = id;
+    const QVariantMap scene = m_scenes.scene(id);
+    setAITracking(scene.value("aiTrackingMode", 0).toInt());
+    emit sceneChanged();
+    return true;
+}
+
+QString Backend::addScene(const QString &name)
+{
+    const QString id = m_scenes.addScene(name);
+    switchScene(id);
+    return id;
+}
+
+bool Backend::removeScene(const QString &id)
+{
+    const bool ok = m_scenes.removeScene(id);
+    if (ok && m_currentScene == id)
+        switchScene(m_scenes.sceneIdAt(0));
+    return ok;
+}
+
+bool Backend::setFilter(const QString &id, const QVariantMap &params)
+{
+    if (!m_filters.availableFilters().contains(id))
+        return false;
+    m_filterParams.insert(id, params);
+    setStatus(tr("Filter updated: %1").arg(id));
+    return true;
+}
+
+bool Backend::setLUT(const QString &path)
+{
+    if (!path.isEmpty() && !QFileInfo::exists(path)) {
+        setError(tr("LUT file does not exist: %1").arg(path));
+        return false;
+    }
+    m_filterParams.insert("lut", QVariantMap{{"path", path}});
+    setStatus(path.isEmpty() ? tr("LUT cleared") : tr("LUT loaded"));
+    return true;
+}
+
+void Backend::setAITracking(int mode)
+{
+    if (m_tracker.mode() == mode)
+        return;
+    m_tracker.setMode(mode);
+    emit aiTrackingChanged();
+}
+
+QString Backend::captureScreenshot(const QString &path)
+{
+    const QString target = path.isEmpty() ? defaultScreenshotPath() : path;
+    if (m_currentImage.isNull()) {
+        setError(tr("No preview frame is available for screenshot."));
+        return {};
+    }
+    QDir().mkpath(QFileInfo(target).absolutePath());
+    if (!m_currentImage.save(target)) {
+        setError(tr("Could not write screenshot: %1").arg(target));
+        return {};
+    }
+    setStatus(tr("Screenshot saved to %1").arg(target));
+    return target;
+}
+
+void Backend::refreshPTZ()
+{
+    const QVariantMap next = queryPtzState();
+    if (m_ptzState == next)
+        return;
+    m_ptzState = next;
+    emit ptzStateChanged();
+}
+
+bool Backend::setPTZ(int pan, int tilt, int zoom)
+{
+    if (m_privateMode) {
+        setError(tr("Private mode is on. PTZ control is disabled."));
+        return false;
+    }
+    refreshPTZ();
+    if (!m_ptzState.value("available").toBool()) {
+        setError(tr("This camera does not expose PTZ controls."));
+        return false;
+    }
+    bool ok = true;
+    if (m_ptzState.contains("pan")) ok = setV4l2Control("pan_absolute", pan) && ok;
+    if (m_ptzState.contains("tilt")) ok = setV4l2Control("tilt_absolute", tilt) && ok;
+    if (m_ptzState.contains("zoom")) ok = setV4l2Control("zoom_absolute", zoom) && ok;
+    refreshPTZ();
+    if (ok)
+        setStatus(tr("PTZ updated"));
+    return ok;
+}
+
+bool Backend::adjustPTZ(int panDelta, int tiltDelta, int zoomDelta)
+{
+    refreshPTZ();
+    const auto clampControl = [this](const QString &key, int delta) {
+        const QVariantMap control = m_ptzState.value(key).toMap();
+        return qBound(control.value("min", 0).toInt(), control.value("value", 0).toInt() + delta, control.value("max", 0).toInt());
+    };
+    return setPTZ(clampControl("pan", panDelta), clampControl("tilt", tiltDelta), clampControl("zoom", zoomDelta));
+}
+
+bool Backend::resetPTZ()
+{
+    refreshPTZ();
+    const auto defaultValue = [this](const QString &key) {
+        const QVariantMap control = m_ptzState.value(key).toMap();
+        return control.value("default", 0).toInt();
+    };
+    return setPTZ(defaultValue("pan"), defaultValue("tilt"), defaultValue("zoom"));
+}
+
+QVariantMap Backend::check() const
+{
+    QVariantList video;
+    for (const QString &name : m_videoDevices) video << name;
+    QVariantList audio;
+    for (const QString &name : m_audioDevices) audio << name;
+    return {
+        {"videoDevices", video},
+        {"audioDevices", audio},
+        {"ffmpeg", !QStandardPaths::findExecutable("ffmpeg").isEmpty()},
+        {"modelsAvailable", m_tracker.modelsAvailable()},
+        {"modelDirectory", m_tracker.modelDirectory()},
+        {"gestureToggle", true},
+        {"privateMode", m_privateMode},
+        {"ptz", m_ptzState}
+    };
+}
+
+void Backend::onFrameChanged(const QVideoFrame &frame)
+{
+    if (!frame.isValid())
+        return;
+    QImage image = frame.toImage();
+    if (image.isNull())
+        return;
+    image = m_filters.applyAll(image, m_filterParams);
+    m_currentImage = image;
+    ++m_frameRevision;
+    if (m_tracker.mode() != AITracker::Off) {
+        const QVariantMap result = m_tracker.processImage(image);
+        if (m_tracker.mode() == AITracker::GestureControl && result.value("gesture").toString() == "open-palm-toggle" && m_gestureCooldown.elapsed() > 1500) {
+            m_gestureTrackingActive = !m_gestureTrackingActive;
+            m_gestureCooldown.restart();
+            emit gestureTrackingActiveChanged();
+            setStatus(m_gestureTrackingActive ? tr("Gesture enabled tracking") : tr("Gesture paused tracking"));
+        }
+        if (m_tracker.mode() == AITracker::GestureControl && !m_gestureTrackingActive) {
+            m_trackingResult.insert("valid", false);
+            emit trackingResultChanged();
+        }
+    }
+    emit frameReady(m_currentImage);
+    emit frameReadyUrlChanged();
+}
+
+QCameraDevice Backend::cameraDeviceForName(const QString &name) const
+{
+    const auto devices = QMediaDevices::videoInputs();
+    for (const QCameraDevice &device : devices) {
+        if (device.description() == name)
+            return device;
+    }
+    return devices.isEmpty() ? QCameraDevice{} : devices.first();
+}
+
+QAudioDevice Backend::audioDeviceForName(const QString &name) const
+{
+    const auto devices = QMediaDevices::audioInputs();
+    for (const QAudioDevice &device : devices) {
+        if (device.description() == name)
+            return device;
+    }
+    return devices.isEmpty() ? QAudioDevice{} : devices.first();
+}
+
+QString Backend::currentVideoDevicePath() const
+{
+    const QCameraDevice device = cameraDeviceForName(m_currentVideoDevice);
+    const QString id = QString::fromUtf8(device.id());
+    return id.startsWith("/dev/video") ? id : QString();
+}
+
+QVariantMap Backend::queryPtzState() const
+{
+    QVariantMap state{{"available", false}, {"device", currentVideoDevicePath()}};
+    if (state.value("device").toString().isEmpty() || QStandardPaths::findExecutable("v4l2-ctl").isEmpty())
+        return state;
+
+    QProcess process;
+    process.start("v4l2-ctl", {"-d", state.value("device").toString(), "--list-ctrls"});
+    if (!process.waitForFinished(800) || process.exitStatus() != QProcess::NormalExit || process.exitCode() != 0)
+        return state;
+
+    const QString output = QString::fromUtf8(process.readAllStandardOutput());
+    const QRegularExpression lineRe(R"((pan_absolute|tilt_absolute|zoom_absolute)\s+[^:]*:\s*min=([-0-9]+)\s+max=([-0-9]+)\s+step=([-0-9]+)\s+default=([-0-9]+)\s+value=([-0-9]+))");
+    auto it = lineRe.globalMatch(output);
+    while (it.hasNext()) {
+        const auto match = it.next();
+        const QString key = match.captured(1) == "pan_absolute" ? "pan" : match.captured(1) == "tilt_absolute" ? "tilt" : "zoom";
+        state.insert(key, QVariantMap{{"min", match.captured(2).toInt()}, {"max", match.captured(3).toInt()}, {"step", qMax(1, match.captured(4).toInt())}, {"default", match.captured(5).toInt()}, {"value", match.captured(6).toInt()}});
+        state.insert("available", true);
+    }
+    return state;
+}
+
+bool Backend::setV4l2Control(const QString &control, int value)
+{
+    const QString device = currentVideoDevicePath();
+    if (device.isEmpty() || QStandardPaths::findExecutable("v4l2-ctl").isEmpty())
+        return false;
+    QProcess process;
+    process.start("v4l2-ctl", {"-d", device, "-c", QStringLiteral("%1=%2").arg(control).arg(value)});
+    if (!process.waitForFinished(1000) || process.exitStatus() != QProcess::NormalExit || process.exitCode() != 0) {
+        setError(tr("PTZ control failed: %1").arg(QString::fromUtf8(process.readAllStandardError()).trimmed()));
+        return false;
+    }
+    return true;
+}
+
+
+void Backend::setStatus(const QString &status)
+{
+    if (m_status == status)
+        return;
+    m_status = status;
+    emit statusChanged();
+}
+
+void Backend::setError(const QString &message)
+{
+    setStatus(message);
+    emit error(message);
+}
+
+QString Backend::defaultScreenshotPath() const
+{
+    const QString dir = QStandardPaths::writableLocation(QStandardPaths::PicturesLocation);
+    return dir + "/procamstudio-" + QDateTime::currentDateTime().toString("yyyyMMdd-hhmmss") + ".png";
+}
+
+PreviewImageProvider::PreviewImageProvider(Backend *backend)
+    : QQuickImageProvider(QQuickImageProvider::Image), m_backend(backend)
+{
+}
+
+QImage PreviewImageProvider::requestImage(const QString &id, QSize *size, const QSize &requestedSize)
+{
+    Q_UNUSED(id)
+    QImage image = m_backend ? m_backend->currentImage() : QImage();
+    if (image.isNull()) {
+        image = QImage(1280, 720, QImage::Format_RGB32);
+        image.fill(QColor("#181818"));
+    }
+    if (size)
+        *size = image.size();
+    if (requestedSize.isValid())
+        return image.scaled(requestedSize, Qt::KeepAspectRatio, Qt::SmoothTransformation);
+    return image;
+}

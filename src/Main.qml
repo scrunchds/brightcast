@@ -1,0 +1,210 @@
+import QtQuick
+import QtQuick.Controls
+import QtQuick.Controls.Material
+import QtQuick.Layouts
+import QtQuick.Window
+import "components"
+
+ApplicationWindow {
+    id: window
+    width: 1440
+    height: 900
+    visible: true
+    title: "Pro Cam Studio"
+    color: theme.bgColor
+    Material.theme: Material.Dark
+    Material.accent: theme.accent
+
+    property bool helpVisible: false
+    property bool fullscreenPreview: false
+
+    function trText(s) { translator.language; return translator.t(s) }
+
+    Shortcut { sequences: ["?"]; context: Qt.ApplicationShortcut; onActivated: helpVisible = !helpVisible }
+    Shortcut { sequence: "Q"; context: Qt.ApplicationShortcut; onActivated: recordingGuard.open() }
+    Shortcut { sequence: "Space"; context: Qt.ApplicationShortcut; onActivated: backend.recording ? backend.stopRecording() : recordDialog.open() }
+    Shortcut { sequences: [StandardKey.Undo]; context: Qt.ApplicationShortcut; onActivated: console.log(trText("Undo is not available yet")) }
+    Shortcut { sequence: "Ctrl+Shift+Z"; context: Qt.ApplicationShortcut; onActivated: console.log(trText("Redo is not available yet")) }
+    Shortcut { sequence: "F"; context: Qt.ApplicationShortcut; onActivated: fullscreenPreview = !fullscreenPreview }
+    Shortcut { sequence: "1"; context: Qt.ApplicationShortcut; onActivated: backend.switchScene(backend.scenes.sceneIdAt(0)) }
+    Shortcut { sequence: "2"; context: Qt.ApplicationShortcut; onActivated: backend.switchScene(backend.scenes.sceneIdAt(1)) }
+    Shortcut { sequence: "3"; context: Qt.ApplicationShortcut; onActivated: backend.switchScene(backend.scenes.sceneIdAt(2)) }
+    Shortcut { sequence: "4"; context: Qt.ApplicationShortcut; onActivated: backend.switchScene(backend.scenes.sceneIdAt(3)) }
+    Shortcut { sequence: "5"; context: Qt.ApplicationShortcut; onActivated: backend.switchScene(backend.scenes.sceneIdAt(4)) }
+    Shortcut { sequence: "6"; context: Qt.ApplicationShortcut; onActivated: backend.switchScene(backend.scenes.sceneIdAt(5)) }
+    Shortcut { sequence: "7"; context: Qt.ApplicationShortcut; onActivated: backend.switchScene(backend.scenes.sceneIdAt(6)) }
+    Shortcut { sequence: "8"; context: Qt.ApplicationShortcut; onActivated: backend.switchScene(backend.scenes.sceneIdAt(7)) }
+    Shortcut { sequence: "9"; context: Qt.ApplicationShortcut; onActivated: backend.switchScene(backend.scenes.sceneIdAt(8)) }
+
+    header: ToolBar {
+        RowLayout {
+            anchors.fill: parent
+            Label { text: trText("Pro Cam Studio"); font.pixelSize: 18; font.bold: true; Layout.leftMargin: 12 }
+            Label { text: backend.status; elide: Text.ElideRight; color: "#bbbbbb"; Layout.fillWidth: true }
+            Button { text: backend.recording ? trText("Stop Recording") : trText("Record"); onClicked: backend.recording ? backend.stopRecording() : recordDialog.open() }
+            Button { text: backend.streaming ? trText("Stop Stream") : trText("Stream"); onClicked: backend.streaming ? backend.stopStream() : streamDialog.open() }
+            Button {
+                text: backend.privateMode ? trText("Private Mode On") : trText("Private Mode")
+                checkable: true
+                checked: backend.privateMode
+                onClicked: backend.setPrivateMode(checked)
+            }
+        }
+    }
+
+    RowLayout {
+        anchors.fill: parent
+        anchors.margins: 12
+        spacing: 12
+        visible: !fullscreenPreview
+
+        Rectangle {
+            Layout.preferredWidth: 270
+            Layout.fillHeight: true
+            radius: theme.radius
+            color: Qt.rgba(1,1,1,0.05)
+            border.color: Qt.rgba(1,1,1,0.08)
+            ColumnLayout {
+                anchors.fill: parent
+                anchors.margins: 12
+                Label { text: trText("Scenes"); font.bold: true }
+                ListView {
+                    id: sceneList
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    model: backend.scenes
+                    clip: true
+                    delegate: SceneItem {
+                        width: sceneList.width
+                        name: model.name
+                        selected: model.id === backend.currentScene
+                        onChoose: backend.switchScene(model.id)
+                        onRemove: backend.removeScene(model.id)
+                    }
+                }
+                Button { text: trText("Add Scene"); Layout.fillWidth: true; onClicked: backend.addScene(trText("New Scene")) }
+                Label { text: trText("Devices"); font.bold: true }
+                DeviceComboBox { Layout.fillWidth: true; label: trText("Video"); model: backend.videoDevices; currentText: backend.currentVideoDevice; onActivatedText: backend.currentVideoDevice = activatedText }
+                DeviceComboBox { Layout.fillWidth: true; label: trText("Audio"); model: backend.audioDevices; currentText: backend.currentAudioDevice; onActivatedText: backend.currentAudioDevice = activatedText }
+                Button { text: trText("Start Preview"); Layout.fillWidth: true; onClicked: backend.startPreview() }
+            }
+        }
+
+        Rectangle {
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            radius: theme.radius
+            color: "black"
+            clip: true
+            Image {
+                id: preview
+                anchors.fill: parent
+                source: backend.previewFrame
+                cache: false
+                fillMode: Image.PreserveAspectFit
+            }
+            AITrackingOverlay { anchors.fill: parent; result: backend.trackingResult; sourceSize: Qt.size(preview.paintedWidth, preview.paintedHeight) }
+        }
+
+        Rectangle {
+            Layout.preferredWidth: 330
+            Layout.fillHeight: true
+            radius: theme.radius
+            color: Qt.rgba(1,1,1,0.05)
+            border.color: Qt.rgba(1,1,1,0.08)
+            Flickable {
+                anchors.fill: parent
+                contentHeight: controls.implicitHeight + 24
+                clip: true
+                ColumnLayout {
+                    id: controls
+                    width: parent.width - 24
+                    x: 12
+                    y: 12
+                    spacing: 12
+                    Label { text: trText("AI Tracking"); font.bold: true }
+                    ComboBox {
+                        id: aiMode
+                        Layout.fillWidth: true
+                        model: [trText("Off"), trText("Face Auto-Frame"), trText("Body Auto-Frame"), trText("Gesture Control")]
+                        currentIndex: backend.aiTrackingMode
+                        onActivated: backend.setAITracking(currentIndex)
+                    }
+                    Label {
+                        text: backend.aiTrackingMode === 3
+                              ? (backend.gestureTrackingActive ? trText("Gesture tracking active") : trText("Gesture tracking paused"))
+                              : trText("Open-palm gesture toggles tracking in Gesture Control mode")
+                        color: "#bbbbbb"
+                        wrapMode: Text.Wrap
+                        Layout.fillWidth: true
+                    }
+                    Label {
+                        text: backend.privateMode ? trText("Private mode is blocking camera and microphone") : trText("Private mode releases camera and microphone instantly")
+                        color: backend.privateMode ? theme.accent : "#bbbbbb"
+                        wrapMode: Text.Wrap
+                        Layout.fillWidth: true
+                    }
+                    Label { text: trText("PTZ Controls"); font.bold: true }
+                    Label {
+                        text: backend.ptzState.available ? trText("Pan, tilt, and zoom are available for this camera") : trText("This camera does not expose PTZ controls")
+                        color: backend.ptzState.available ? "#bbbbbb" : theme.accent
+                        wrapMode: Text.Wrap
+                        Layout.fillWidth: true
+                    }
+                    GridLayout {
+                        columns: 3
+                        Layout.fillWidth: true
+                        enabled: backend.ptzState.available && !backend.privateMode
+                        Item { Layout.fillWidth: true }
+                        Button { text: "↑"; Layout.fillWidth: true; onClicked: backend.adjustPTZ(0, 1000, 0) }
+                        Item { Layout.fillWidth: true }
+                        Button { text: "←"; Layout.fillWidth: true; onClicked: backend.adjustPTZ(-1000, 0, 0) }
+                        Button { text: trText("Reset"); Layout.fillWidth: true; onClicked: backend.resetPTZ() }
+                        Button { text: "→"; Layout.fillWidth: true; onClicked: backend.adjustPTZ(1000, 0, 0) }
+                        Item { Layout.fillWidth: true }
+                        Button { text: "↓"; Layout.fillWidth: true; onClicked: backend.adjustPTZ(0, -1000, 0) }
+                        Item { Layout.fillWidth: true }
+                    }
+                    RowLayout {
+                        Layout.fillWidth: true
+                        enabled: backend.ptzState.available && !backend.privateMode
+                        Button { text: trText("Zoom Out"); Layout.fillWidth: true; onClicked: backend.adjustPTZ(0, 0, -10) }
+                        Button { text: trText("Zoom In"); Layout.fillWidth: true; onClicked: backend.adjustPTZ(0, 0, 10) }
+                    }
+                    FilterControl { Layout.fillWidth: true; title: trText("Brightness"); from: -80; to: 80; value: 0; onChanged: backend.setFilter("brightness", {"amount": value}) }
+                    FilterControl { Layout.fillWidth: true; title: trText("Contrast"); from: 0.2; to: 2.0; value: 1.0; onChanged: backend.setFilter("contrast", {"amount": value}) }
+                    FilterControl { Layout.fillWidth: true; title: trText("Saturation"); from: 0.0; to: 2.0; value: 1.0; onChanged: backend.setFilter("saturation", {"amount": value}) }
+                    Button { text: trText("Import LUT"); Layout.fillWidth: true; onClicked: backend.setLUT(filePicker.openFile(trText("Import LUT"), ["application/octet-stream"])) }
+                    Label { text: trText("Recording"); font.bold: true }
+                    Button { text: trText("Recording Settings"); Layout.fillWidth: true; onClicked: recordDialog.open() }
+                    Label { text: trText("Streaming"); font.bold: true }
+                    Button { text: trText("Stream Settings"); Layout.fillWidth: true; onClicked: streamDialog.open() }
+                    Button { text: trText("Settings"); Layout.fillWidth: true; onClicked: settingsDialog.open() }
+                }
+            }
+        }
+    }
+
+    Rectangle {
+        anchors.fill: parent
+        visible: fullscreenPreview
+        color: "black"
+        Image { anchors.fill: parent; source: backend.previewFrame; cache: false; fillMode: Image.PreserveAspectFit }
+        AITrackingOverlay { anchors.fill: parent; result: backend.trackingResult }
+        Button { anchors.right: parent.right; anchors.top: parent.top; anchors.margins: 12; text: trText("Exit Fullscreen"); onClicked: fullscreenPreview = false }
+    }
+
+    HelpOverlay { visible: helpVisible; anchors.fill: parent; onClose: helpVisible = false }
+    StreamDialog { id: streamDialog }
+    RecordDialog { id: recordDialog }
+    SettingsDialog { id: settingsDialog }
+
+    Dialog {
+        id: recordingGuard
+        title: trText("Quit Pro Cam Studio?")
+        modal: true
+        standardButtons: Dialog.Yes | Dialog.No
+        Label { text: backend.recording ? trText("Recording is active. Stop and quit?") : trText("Quit Pro Cam Studio?") }
+        onAccepted: Qt.quit()
+    }
+}

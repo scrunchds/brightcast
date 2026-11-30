@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+mkdir -p build/tests
+qmake6 tests/procamstudio_tests.pro -o build/tests/Makefile
+make -C build/tests -j"$(nproc)"
+QT_QPA_PLATFORM=offscreen ./build/tests/procamstudio_tests

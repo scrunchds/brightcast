@@ -1,0 +1,8 @@
+build/
+*.o
+*.moc
+*.user
+pkgbuild/pkg/
+pkgbuild/src/
+pkgbuild/*.pkg.tar.*
+pkgbuild/procamstudio/

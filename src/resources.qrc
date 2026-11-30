@@ -1,0 +1,15 @@
+<RCC>
+  <qresource prefix="/">
+    <file>Main.qml</file>
+    <file>components/SceneItem.qml</file>
+    <file>components/FilterControl.qml</file>
+    <file>components/DeviceComboBox.qml</file>
+    <file>components/AITrackingOverlay.qml</file>
+    <file>components/StreamDialog.qml</file>
+    <file>components/RecordDialog.qml</file>
+    <file>components/SettingsDialog.qml</file>
+    <file>components/HelpOverlay.qml</file>
+    <file>i18n/en.json</file>
+    <file>i18n/da.json</file>
+  </qresource>
+</RCC>
