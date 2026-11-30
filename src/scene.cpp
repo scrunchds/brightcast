@@ -114,6 +114,7 @@ bool SceneModel::moveScene(int from, int to)
 {
     if (from < 0 || from >= m_scenes.size() || to < 0 || to >= m_scenes.size() || from == to)
         return false;
+    pushUndo();
     const int destination = from < to ? to + 1 : to;
     beginMoveRows({}, from, from, {}, destination);
     m_scenes.move(from, to);
@@ -189,6 +190,44 @@ void SceneModel::fromJson(const QJsonArray &array)
         m_scenes.push_back(scene);
     }
     endResetModel();
+}
+
+
+bool SceneModel::canUndo() const { return !m_undoStack.isEmpty(); }
+
+bool SceneModel::canRedo() const { return !m_redoStack.isEmpty(); }
+
+void SceneModel::pushUndo()
+{
+    m_undoStack.push_back(m_scenes);
+    if (m_undoStack.size() > 50)
+        m_undoStack.removeFirst();
+    m_redoStack.clear();
+    emit undoRedoChanged();
+}
+
+bool SceneModel::undo()
+{
+    if (m_undoStack.isEmpty())
+        return false;
+    m_redoStack.push_back(m_scenes);
+    m_scenes = m_undoStack.takeLast();
+    emit dataChanged(index(0), index(m_scenes.size() - 1));
+    emit undoRedoChanged();
+    emit sceneEdited(m_scenes.first().id);
+    return true;
+}
+
+bool SceneModel::redo()
+{
+    if (m_redoStack.isEmpty())
+        return false;
+    m_undoStack.push_back(m_scenes);
+    m_scenes = m_redoStack.takeLast();
+    emit dataChanged(index(0), index(m_scenes.size() - 1));
+    emit undoRedoChanged();
+    emit sceneEdited(m_scenes.first().id);
+    return true;
 }
 
 QString SceneModel::uniqueId() const

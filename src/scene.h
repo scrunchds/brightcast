@@ -50,6 +50,10 @@ public:
     Q_INVOKABLE bool moveScene(int from, int to);
     Q_INVOKABLE QVariantMap scene(const QString &id) const;
     Q_INVOKABLE QString sceneIdAt(int row) const;
+    Q_INVOKABLE bool undo();
+    Q_INVOKABLE bool redo();
+    Q_INVOKABLE bool canUndo() const;
+    Q_INVOKABLE bool canRedo() const;
 
     QVector<Scene> scenes() const;
     bool updateScene(const Scene &scene);
@@ -58,10 +62,14 @@ public:
 
 signals:
     void sceneEdited(const QString &id);
+    void undoRedoChanged();
 
 private:
+    void pushUndo();
     QString uniqueId() const;
     int indexOf(const QString &id) const;
     static QVariantMap toMap(const Scene &scene);
     QVector<Scene> m_scenes;
+    QVector<QVector<Scene>> m_undoStack;
+    QVector<QVector<Scene>> m_redoStack;
 };
