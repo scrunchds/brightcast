@@ -39,5 +39,7 @@
   "Private Mode": "Privat tilstand",
   "Private Mode On": "Privat tilstand aktiv",
   "Private mode is blocking camera and microphone": "Privat tilstand blokerer kamera og mikrofon",
+  "Native camera control: tracking, privacy, and gesture handled by the camera hardware": "Native kamerastyring: sporering, privatenhed og gestus styring udføres af kameraet",
+  "Using software tracking (no native camera control detected)": "Bruger softwaretracking (ingen native kamerastyring opdaget)",
   "Private mode releases camera and microphone instantly": "Privat tilstand frigiver kamera og mikrofon straks"
 }

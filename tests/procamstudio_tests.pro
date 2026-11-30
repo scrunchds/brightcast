@@ -13,6 +13,8 @@ SOURCES += \
     ../src/theme.cpp \
     ../src/scene.cpp \
     ../src/filter.cpp \
+    ../src/pixyhid.cpp \
+    ../src/procamdevice.cpp \
     ../src/portalfilepicker.cpp \
     ../src/translator.cpp \
     ../src/cli.cpp \
@@ -23,6 +25,8 @@ HEADERS += \
     ../src/theme.h \
     ../src/scene.h \
     ../src/filter.h \
+    ../src/pixyhid.h \
+    ../src/procamdevice.h \
     ../src/portalfilepicker.h \
     ../src/translator.h \
     ../src/cli.h \

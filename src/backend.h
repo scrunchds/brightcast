@@ -2,6 +2,7 @@
 
 #include "ai/tracker.h"
 #include "filter.h"
+#include "procamdevice.h"
 #include "scene.h"
 
 #include <QAudioDevice>
@@ -52,6 +53,7 @@ class Backend : public QObject
     Q_PROPERTY(double audioVolume READ audioVolume WRITE setAudioVolume NOTIFY audioVolumeChanged)
     Q_PROPERTY(bool audioMuted READ audioMuted WRITE setAudioMuted NOTIFY audioMutedChanged)
     Q_PROPERTY(QString status READ status NOTIFY statusChanged)
+    Q_PROPERTY(ProCamDevice* cameraDevice READ cameraDevice CONSTANT)
 public:
     explicit Backend(QObject *parent = nullptr);
     ~Backend() override;
@@ -95,6 +97,7 @@ public:
     void setAudioMuted(bool muted);
     QString status() const;
     QImage currentImage() const;
+    ProCamDevice *cameraDevice() const { return m_cameraDevice; }
 
     Q_INVOKABLE void refreshDevices();
     Q_INVOKABLE bool startPreview();
@@ -205,6 +208,8 @@ private:
     FilterRegistry m_filters;
     QVariantMap m_filterParams;
     AITracker m_tracker;
+    int m_aiMode = 0;
+    ProCamDevice *m_cameraDevice = nullptr;
     QVariantMap m_trackingResult;
     bool m_gestureTrackingActive = true;
     QElapsedTimer m_gestureCooldown;

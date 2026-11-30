@@ -47,6 +47,13 @@ Copyright (c) 2026 Dustin ("the Developer"). All rights reserved.
    license applies only to the Software itself and does not modify any
    third-party license.
 
+   Third-party research and documentation referenced in the Software
+   (including the PIXY camera control protocol observations attributed in
+   docs/pixy-protocol-notes.md) remain the property of their respective
+   authors. Pro Cam Studio implements its own driver code against the
+   protocol facts these projects documented; no third-party source code,
+   documentation text, or binary material is redistributed here.
+
 5. No Warranty
 
    THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,

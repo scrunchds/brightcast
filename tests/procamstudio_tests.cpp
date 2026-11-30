@@ -1,5 +1,6 @@
 #include "backend.h"
 #include "filter.h"
+#include "pixyhid.h"
 #include "portalfilepicker.h"
 #include "scene.h"
 #include "theme.h"
@@ -243,6 +244,39 @@ private slots:
         QTest::keyClick(window, Qt::Key_Return);
         QTRY_COMPARE(backend.aiTrackingMode(), 0);
         QVERIFY(backend.trackingResult().isEmpty());
+    }
+
+    void pixyhidManagerSafelyHandlesMissingDevice()
+    {
+        PixyHidManager hid;
+        hid.refresh();
+        const QVariantMap state = hid.queryState();
+        QVERIFY(state.contains("available"));
+        QVERIFY(state.contains("devicePath"));
+        QVERIFY(state.contains("tracking"));
+        QVERIFY(state.contains("privacy"));
+        QVERIFY(state.contains("gesture"));
+        QVERIFY(state.contains("audioMode"));
+        QVERIFY(state.contains("flipHorizontal"));
+        QVERIFY(state.contains("flipVertical"));
+        // Native setters on a machine without a PIXY HID node must fail
+        // cleanly instead of throwing or wedging.
+        const bool available = state.value("available").toBool();
+        if (!available) {
+            QVERIFY(!hid.setNativeTracking(true));
+            QVERIFY(!hid.setNativePrivacy(true));
+            QVERIFY(!hid.setNativeGesture(true));
+            QVERIFY(!hid.setNativeAudioMode("noise-cancel"));
+            QVERIFY(!hid.saveNativePreset(1));
+            QVERIFY(!hid.loadNativePreset(1));
+            QVERIFY(!hid.nativePtzJog(1, 1.0f));
+            QVERIFY(!hid.nativePtzVector(0.0f, 0.0f, 0.0f));
+            QVERIFY(!hid.setNativeFocusMetering(2, 10, 10));
+        }
+        // Backend construction must not depend on the HID node either way.
+        Backend backend;
+        QVERIFY(backend.cameraDevice() != nullptr);
+        QVERIFY(backend.cameraDevice()->queryState().contains("available"));
     }
 };
 

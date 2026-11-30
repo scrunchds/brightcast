@@ -17,6 +17,8 @@
 Backend::Backend(QObject *parent)
     : QObject(parent)
 {
+    m_cameraDevice = new ProCamDevice(this);
+    m_cameraDevice->refresh();
     m_captureSession.setVideoSink(&m_videoSink);
     m_captureSession.setRecorder(&m_recorder);
     connect(&m_videoSink, &QVideoSink::videoFrameChanged, this, &Backend::onFrameChanged);
@@ -66,7 +68,7 @@ bool Backend::recording() const { return m_recording; }
 bool Backend::streaming() const { return m_streaming; }
 SceneModel *Backend::scenes() { return &m_scenes; }
 QString Backend::currentScene() const { return m_currentScene; }
-int Backend::aiTrackingMode() const { return m_tracker.mode(); }
+int Backend::aiTrackingMode() const { return m_aiMode; }
 QVariantMap Backend::trackingResult() const { return m_trackingResult; }
 bool Backend::gestureTrackingActive() const { return m_gestureTrackingActive; }
 bool Backend::privateMode() const { return m_privateMode; }
@@ -99,6 +101,8 @@ void Backend::setPrivateMode(bool enabled)
     if (m_privateMode == enabled)
         return;
     m_privateMode = enabled;
+    if (m_cameraDevice->nativeAvailable())
+        m_cameraDevice->setNativePrivacy(enabled);
     if (m_privateMode) {
         stopRecording();
         stopStream();
@@ -129,6 +133,7 @@ static bool nodeHasControl(const QString &node, const QByteArray &control)
 
 void Backend::refreshDevices()
 {
+    m_cameraDevice->refresh();
     m_videoDevices.clear();
     for (const QCameraDevice &device : QMediaDevices::videoInputs()) {
         QString label = device.description();
@@ -344,9 +349,17 @@ bool Backend::setLUT(const QString &path)
 
 void Backend::setAITracking(int mode)
 {
-    if (m_tracker.mode() == mode)
+    if (m_aiMode == mode)
         return;
-    m_tracker.setMode(mode);
+    m_aiMode = mode;
+    // Native PIXY tracking drives the camera's own motor; software tracking
+    // stays as the fallback when the HID node is unavailable.
+    const bool nativeTracking = m_cameraDevice->nativeAvailable();
+    if (nativeTracking)
+        m_cameraDevice->setNativeTracking(mode != 0);
+    // When native tracking drives the camera, keep the software tracker off
+    // so it doesn't fight the motor.
+    m_tracker.setMode(nativeTracking && mode != 0 ? 0 : mode);
     // Manual (Off) must drop the last bbox immediately, and any mode switch
     // must not keep showing a result detected under the previous mode.
     m_trackingResult.clear();

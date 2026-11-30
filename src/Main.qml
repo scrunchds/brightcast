@@ -192,6 +192,14 @@ ApplicationWindow {
                         wrapMode: Text.Wrap
                         Layout.fillWidth: true
                     }
+                    Label {
+                        text: backend.cameraDevice.nativeAvailable
+                              ? trText("Native camera control: tracking, privacy, and gesture handled by the camera hardware")
+                              : trText("Using software tracking (no native camera control detected)")
+                        color: backend.cameraDevice.nativeAvailable ? "#bbbbbb" : theme.accent
+                        wrapMode: Text.Wrap
+                        Layout.fillWidth: true
+                    }
                     Label { text: trText("PTZ Controls"); font.bold: true }
                     Label {
                         text: backend.ptzState.available ? trText("Pan, tilt, and zoom are available for this camera") : trText("This camera does not expose PTZ controls")

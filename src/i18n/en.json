@@ -40,6 +40,8 @@
   "Private Mode": "Private Mode",
   "Private Mode On": "Private Mode On",
   "Private mode is blocking camera and microphone": "Private mode is blocking camera and microphone",
+  "Native camera control: tracking, privacy, and gesture handled by the camera hardware": "Native camera control: tracking, privacy, and gesture handled by the camera hardware",
+  "Using software tracking (no native camera control detected)": "Using software tracking (no native camera control detected)",
   "Private mode releases camera and microphone instantly": "Private mode releases camera and microphone instantly",
   "PTZ Controls": "PTZ Controls",
   "Pan, tilt, and zoom are available for this camera": "Pan, tilt, and zoom are available for this camera",
