@@ -113,6 +113,7 @@ ApplicationWindow {
                 Button { text: trText("Add Scene"); Layout.fillWidth: true; onClicked: backend.addScene(trText("New Scene")) }
                 Label { text: trText("Devices"); font.bold: true }
                 DeviceComboBox { Layout.fillWidth: true; label: trText("Video"); model: backend.videoDevices; currentText: backend.currentVideoDevice; onActivatedText: backend.currentVideoDevice = activatedText }
+                DeviceComboBox { Layout.fillWidth: true; label: trText("Resolution"); model: backend.cameraFormats; currentText: backend.currentFormat; onActivatedText: backend.currentFormat = activatedText }
                 DeviceComboBox { Layout.fillWidth: true; label: trText("Audio"); model: backend.audioDevices; currentText: backend.currentAudioDevice; onActivatedText: backend.currentAudioDevice = activatedText }
                 Button { text: trText("Start Preview"); Layout.fillWidth: true; onClicked: backend.startPreview() }
             }

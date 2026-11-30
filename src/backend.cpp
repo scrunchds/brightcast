@@ -130,7 +130,25 @@ void Backend::refreshDevices()
     emit devicesChanged();
     refreshPTZ();
     refreshCameraControls();
+    emit cameraFormatsChanged();
     emit currentDevicesChanged();
+}
+
+static QString formatDescription(const QCameraFormat &format)
+{
+    return QStringLiteral("%1x%2 @ %3fps").arg(format.resolution().width()).arg(format.resolution().height()).arg(format.maxFrameRate());
+}
+
+// "Default" (empty setting) keeps the camera's own default format.
+static QCameraFormat formatForDescription(const QCameraDevice &device, const QString &description)
+{
+    if (description.isEmpty())
+        return QCameraFormat();
+    for (const QCameraFormat &format : device.videoFormats()) {
+        if (formatDescription(format) == description)
+            return format;
+    }
+    return QCameraFormat();
 }
 
 bool Backend::startPreview()
@@ -146,6 +164,9 @@ bool Backend::startPreview()
         return false;
     }
     m_camera.reset(new QCamera(cameraDevice));
+    const QCameraFormat selected = formatForDescription(cameraDevice, m_currentFormat);
+    if (!selected.isNull())
+        m_camera->setCameraFormat(selected);
     m_captureSession.setCamera(m_camera.data());
     const QAudioDevice audioDevice = audioDeviceForName(m_currentAudioDevice);
     if (!audioDevice.isNull()) {
@@ -505,6 +526,8 @@ QVariantMap Backend::check() const
         {"cameraControls", m_cameraControls},
         {"screenRecorder", !QStandardPaths::findExecutable("wf-recorder").isEmpty()},
         {"virtualCamera", QVariantMap{{"available", virtualCameraAvailable()}, {"active", m_virtualCameraActive}, {"device", m_virtualCameraDevice}}},
+        {"cameraFormats", cameraFormats()},
+        {"currentFormat", m_currentFormat},
         {"micMode", m_micMode},
         {"focusArea", m_focusArea},
         {"virtualCameraSize", m_virtualCameraSizeSetting},
@@ -566,6 +589,32 @@ QCameraDevice Backend::cameraDeviceForName(const QString &name) const
     }
     return devices.isEmpty() ? QCameraDevice{} : devices.first();
 }
+
+
+QVariantList Backend::cameraFormats() const
+{
+    QVariantList formats;
+    formats << QString();
+    const QCameraDevice device = cameraDeviceForName(m_currentVideoDevice);
+    for (const QCameraFormat &format : device.videoFormats())
+        formats << formatDescription(format);
+    return formats;
+}
+
+QString Backend::currentFormat() const { return m_currentFormat; }
+
+void Backend::setCurrentFormat(const QString &format)
+{
+    if (format == m_currentFormat)
+        return;
+    m_currentFormat = format;
+    emit cameraFormatsChanged();
+    if (m_camera) {
+        stopPreview();
+        startPreview();
+    }
+}
+
 
 QAudioDevice Backend::audioDeviceForName(const QString &name) const
 {

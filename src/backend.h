@@ -25,6 +25,8 @@ class Backend : public QObject
     Q_OBJECT
     Q_PROPERTY(QStringList videoDevices READ videoDevices NOTIFY devicesChanged)
     Q_PROPERTY(QStringList audioDevices READ audioDevices NOTIFY devicesChanged)
+    Q_PROPERTY(QVariantList cameraFormats READ cameraFormats NOTIFY cameraFormatsChanged)
+    Q_PROPERTY(QString currentFormat READ currentFormat WRITE setCurrentFormat NOTIFY cameraFormatsChanged)
     Q_PROPERTY(QString currentVideoDevice READ currentVideoDevice WRITE setCurrentVideoDevice NOTIFY currentDevicesChanged)
     Q_PROPERTY(QString currentAudioDevice READ currentAudioDevice WRITE setCurrentAudioDevice NOTIFY currentDevicesChanged)
     Q_PROPERTY(QString previewFrame READ previewFrame NOTIFY frameReadyUrlChanged)
@@ -60,6 +62,9 @@ public:
     void setCurrentVideoDevice(const QString &device);
     QString currentAudioDevice() const;
     void setCurrentAudioDevice(const QString &device);
+    QVariantList cameraFormats() const;
+    QString currentFormat() const;
+    void setCurrentFormat(const QString &format);
     QString previewFrame() const;
     bool recording() const;
     bool streaming() const;
@@ -127,6 +132,7 @@ public:
 signals:
     void devicesChanged();
     void currentDevicesChanged();
+    void cameraFormatsChanged();
     void frameReady(const QImage &image);
     void frameReadyUrlChanged();
     void recordingStateChanged();
@@ -181,6 +187,7 @@ private:
     QStringList m_audioDevices;
     QString m_currentVideoDevice;
     QString m_currentAudioDevice;
+    QString m_currentFormat;
     QScopedPointer<QCamera> m_camera;
     QScopedPointer<QAudioInput> m_audioInput;
     QMediaCaptureSession m_captureSession;
