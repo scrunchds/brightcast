@@ -1,8 +1,8 @@
-# Pro Cam Studio — User Manual
+# Brightcast — User Manual
 
 ## Overview
 
-Pro Cam Studio is a webcam studio for Omarchy with multi-device capture, scene switching, filters, recording, streaming, and local AI tracking. This manual walks through each feature and how to use it.
+Brightcast is a webcam studio for Omarchy with multi-device capture, scene switching, filters, recording, streaming, and local AI tracking. This manual walks through each feature and how to use it.
 
 ## Launching
 
@@ -10,10 +10,10 @@ From the source tree:
 
 ```sh
 ./bin/build
-./build/procamstudio open
+./build/brightcast open
 ```
 
-From an installed package, use the `procamstudio` desktop entry (Super+Space → "Pro Cam Studio").
+From an installed package, use the `brightcast` desktop entry (Super+Space → "Brightcast").
 
 ## Main Window
 
@@ -47,7 +47,7 @@ The main window is split into three sections:
 
 1. Press `Space` to start/stop recording, or use the **Record** button.
 2. The recording guard (`Q` shortcut) stops recording before quitting.
-3. Output defaults to `procamstudio-recording.mp4` in the current directory; change it in the **Record** dialog.
+3. Output defaults to `brightcast-recording.mp4` in the current directory; change it in the **Record** dialog.
 4. Configure codec (H.264), quality, and resolution in the same dialog.
 
 ## Streaming
@@ -81,7 +81,7 @@ When an EMEET PIXY camera (USB ID `328f:00c0`) is connected and its HID node is 
 2. Configure confidence threshold and smoothing.
 3. The tracking overlay draws a bounding box and landmarks on the preview.
 4. Gesture mode supports an open-palm toggle to pause/resume tracking.
-5. Models are loaded from `~/.local/share/procamstudio/models/` (`face.onnx`, `pose.onnx`, `gesture.onnx`). Place the files there and restart the app to pick them up.
+5. Models are loaded from `~/.local/share/brightcast/models/` (`face.onnx`, `pose.onnx`, `gesture.onnx`). Place the files there and restart the app to pick them up.
 
 ## Screenshots
 
@@ -92,11 +92,11 @@ Press **Capture** in the right panel to save the current preview frame as a PNG.
 All CLI commands can be run headlessly (`QT_QPA_PLATFORM=offscreen` is set automatically):
 
 ```sh
-procamstudio check --json
-procamstudio record --output out.mp4 --duration 5 --json
-procamstudio stream --url rtmp://localhost/live --key test --json
-procamstudio render --input in.mp4 --output out.mp4 --json
-procamstudio skill install --json
+brightcast check --json
+brightcast record --output out.mp4 --duration 5 --json
+brightcast stream --url rtmp://localhost/live --key test --json
+brightcast render --input in.mp4 --output out.mp4 --json
+brightcast skill install --json
 ```
 
 ## Troubleshooting
@@ -105,7 +105,7 @@ procamstudio skill install --json
 - **PTZ controls unavailable** — the camera must expose `pan_absolute`, `tilt_absolute`, or `zoom_absolute` V4L2 controls.
 - **Hardware zoom unavailable** — the camera does not crop at the current resolution; digital zoom is applied instead.
 - **Native camera control not detected** — the PIXY HID node needs `uaccess` permission; check `/dev/hidraw*` and the udev rule.
-- **AI models not loading** — place `face.onnx`, `pose.onnx`, and `gesture.onnx` in `~/.local/share/procamstudio/models/` and restart.
+- **AI models not loading** — place `face.onnx`, `pose.onnx`, and `gesture.onnx` in `~/.local/share/brightcast/models/` and restart.
 
 ## License
 

@@ -15,7 +15,7 @@
 #include <QTemporaryDir>
 #include <QtTest>
 
-class ProCamStudioTests : public QObject
+class BrightcastTests : public QObject
 {
     Q_OBJECT
 private slots:
@@ -280,5 +280,5 @@ private slots:
     }
 };
 
-QTEST_MAIN(ProCamStudioTests)
-#include "procamstudio_tests.moc"
+QTEST_MAIN(BrightcastTests)
+#include "brightcast_tests.moc"

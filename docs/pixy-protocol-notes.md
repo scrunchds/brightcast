@@ -1,13 +1,12 @@
 # PIXY camera control notes
 
 Notes on the control surfaces of the EMEET PIXY camera (USB ID `328f:00c0`)
-as observed on Linux. This file is an original summary written for Pro Cam
-Studio; it contains only uncompiled protocol facts and our own observations.
+as observed on Linux. This file is an original summary written for Brightcast; it contains only uncompiled protocol facts and our own observations.
 
 ## Attribution
 
 The protocol facts summarized here were discovered and published by
-independent community research projects. Pro Cam Studio implements its own
+independent community research projects. Brightcast implements its own
 driver code against the protocol facts these projects documented; none of
 their source code, documentation text, or binary material is included in
 this repository.
@@ -71,7 +70,7 @@ hidraw requests can steal each other's responses.
 
 - The camera's second lens is metadata-only on Linux; not capturable.
 - Hardware zoom silently does nothing at some resolutions (the driver
-  accepts the write but the sensor does not crop); Pro Cam Studio falls
+  accepts the write but the sensor does not crop); Brightcast falls
   back to digital zoom there.
 - Native camera-side tracking visibly follows only while the video
   stream is open by some client.

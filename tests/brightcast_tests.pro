@@ -1,20 +1,20 @@
 QT += core gui qml quick quickcontrols2 multimedia testlib dbus network
 CONFIG += c++17 console testcase
 TEMPLATE = app
-TARGET = procamstudio_tests
+TARGET = brightcast_tests
 DESTDIR = ../build/tests
 OBJECTS_DIR = ../build/tests/obj
 MOC_DIR = ../build/tests/moc
 RCC_DIR = ../build/tests/rcc
 
 SOURCES += \
-    procamstudio_tests.cpp \
+    brightcast_tests.cpp \
     ../src/backend.cpp \
     ../src/theme.cpp \
     ../src/scene.cpp \
     ../src/filter.cpp \
     ../src/pixyhid.cpp \
-    ../src/procamdevice.cpp \
+    ../src/brightcastdevice.cpp \
     ../src/portalfilepicker.cpp \
     ../src/translator.cpp \
     ../src/cli.cpp \
@@ -26,7 +26,7 @@ HEADERS += \
     ../src/scene.h \
     ../src/filter.h \
     ../src/pixyhid.h \
-    ../src/procamdevice.h \
+    ../src/brightcastdevice.h \
     ../src/portalfilepicker.h \
     ../src/translator.h \
     ../src/cli.h \

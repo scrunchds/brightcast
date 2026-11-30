@@ -10,7 +10,7 @@ ApplicationWindow {
     width: 1440
     height: 900
     visible: true
-    title: "Pro Cam Studio"
+    title: "Brightcast"
     color: theme.bgColor
     Material.theme: Material.Dark
     Material.accent: theme.accent
@@ -56,7 +56,7 @@ ApplicationWindow {
     header: ToolBar {
         RowLayout {
             anchors.fill: parent
-            Label { text: trText("Pro Cam Studio"); font.pixelSize: 18; font.bold: true; Layout.leftMargin: 12 }
+            Label { text: trText("Brightcast"); font.pixelSize: 18; font.bold: true; Layout.leftMargin: 12 }
             Label { text: backend.status; elide: Text.ElideRight; color: "#bbbbbb"; Layout.fillWidth: true }
             Button { text: backend.recording ? trText("Stop Recording") : trText("Record"); onClicked: backend.recording ? backend.stopRecording() : recordDialog.open() }
             Button {
@@ -464,10 +464,10 @@ ApplicationWindow {
 
     Dialog {
         id: recordingGuard
-        title: trText("Quit Pro Cam Studio?")
+        title: trText("Quit Brightcast?")
         modal: true
         standardButtons: Dialog.Yes | Dialog.No
-        Label { text: backend.recording ? trText("Recording is active. Stop and quit?") : trText("Quit Pro Cam Studio?") }
+        Label { text: backend.recording ? trText("Recording is active. Stop and quit?") : trText("Quit Brightcast?") }
         onAccepted: Qt.quit()
     }
 }

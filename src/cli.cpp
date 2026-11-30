@@ -46,7 +46,7 @@ int Cli::run(QCoreApplication &app, Backend &backend, const QStringList &argumen
         return 0;
     }
     if (command == "record") {
-        const QString output = optionValue(arguments, "--output", QDir::currentPath() + "/procamstudio-recording.mp4");
+        const QString output = optionValue(arguments, "--output", QDir::currentPath() + "/brightcast-recording.mp4");
         const int duration = optionValue(arguments, "--duration", "5").toInt();
         if (!backend.startRecording(output))
             return 1;
@@ -80,13 +80,13 @@ int Cli::run(QCoreApplication &app, Backend &backend, const QStringList &argumen
     if (command == "skill" && arguments.value(2) == "install") {
         const QString dir = QDir::homePath() + "/.omp/agent/skills";
         QDir().mkpath(dir);
-        QFile file(dir + "/procamstudio.md");
+        QFile file(dir + "/brightcast.md");
         if (!file.open(QIODevice::WriteOnly | QIODevice::Text))
             return 1;
-        file.write("---\nname: procamstudio\ndescription: Drive Pro Cam Studio CLI checks, recordings, rendering, and stream setup.\n---\n\nUse `procamstudio check --json` before automation. Use `procamstudio record --output FILE --duration SEC --json` for unattended capture.\n");
+        file.write("---\nname: brightcast\ndescription: Drive Brightcast CLI checks, recordings, rendering, and stream setup.\n---\n\nUse `brightcast check --json` before automation. Use `brightcast record --output FILE --duration SEC --json` for unattended capture.\n");
         if (json) printJson({{"installed", file.fileName()}});
         return 0;
     }
-    QTextStream(stderr) << "usage: procamstudio open|check|record|stream|render|skill install\n";
+    QTextStream(stderr) << "usage: brightcast open|check|record|stream|render|skill install\n";
     return 1;
 }

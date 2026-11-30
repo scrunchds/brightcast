@@ -1,7 +1,7 @@
 QT += core gui quick qml quickcontrols2 multimedia widgets svg waylandclient dbus network
 CONFIG += c++17
 TEMPLATE = app
-TARGET = procamstudio
+TARGET = brightcast
 DESTDIR = $$PWD/build
 OBJECTS_DIR = $$PWD/build/obj
 MOC_DIR = $$PWD/build/moc
@@ -15,7 +15,7 @@ SOURCES += \
     src/scene.cpp \
     src/filter.cpp \
     src/pixyhid.cpp \
-    src/procamdevice.cpp \
+    src/brightcastdevice.cpp \
     src/portalfilepicker.cpp \
     src/translator.cpp \
     src/cli.cpp \
@@ -27,7 +27,7 @@ HEADERS += \
     src/scene.h \
     src/filter.h \
     src/pixyhid.h \
-    src/procamdevice.h \
+    src/brightcastdevice.h \
     src/portalfilepicker.h \
     src/translator.h \
     src/cli.h \

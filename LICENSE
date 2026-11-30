@@ -1,9 +1,9 @@
-Pro Cam Studio — Source-Available License
+Brightcast — Source-Available License
 Copyright (c) 2026 Dustin ("the Developer"). All rights reserved.
 
 1. Definitions
 
-   "Software" means Pro Cam Studio and its source code, resources,
+   "Software" means Brightcast and its source code, resources,
    documentation, and packaging files.
 
    "Non-Commercial Use" means use by a natural person for private,
@@ -29,7 +29,7 @@ Copyright (c) 2026 Dustin ("the Developer"). All rights reserved.
 
    No patent license is granted by this license, either explicitly or
    by implication. The Developer's trademarks and trade names are not
-   licensed under this license; you may not use "Pro Cam Studio" or the
+   licensed under this license; you may not use "Brightcast" or the
    Developer's name to market, endorse, or name a derived product
    without separate written permission.
 
@@ -56,7 +56,7 @@ Copyright (c) 2026 Dustin ("the Developer"). All rights reserved.
    Third-party research and documentation referenced in the Software
    (including the PIXY camera control protocol observations attributed in
    docs/pixy-protocol-notes.md) remain the property of their respective
-   authors. Pro Cam Studio implements its own driver code against the
+   authors. Brightcast implements its own driver code against the
    protocol facts these projects documented; no third-party source code,
    documentation text, or binary material is redistributed here.
 
@@ -68,7 +68,7 @@ Copyright (c) 2026 Dustin ("the Developer"). All rights reserved.
    Product and company names used in this Software (including EMEET and
    PIXY) are trademarks of their respective owners; their use here is
    for identification only and does not imply affiliation, endorsement,
-   or partnership. Pro Cam Studio is an independent project and is not
+   or partnership. Brightcast is an independent project and is not
    affiliated with, endorsed by, or sponsored by any camera
    manufacturer.
 

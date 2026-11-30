@@ -1,6 +1,6 @@
-# Pro Cam Studio
+# Brightcast
 
-Pro Cam Studio is a hardware-agnostic webcam studio for Omarchy: multi-device preview, scenes, filters, recording, RTMP streaming, screenshots, Omarchy theme integration, and local subject tracking overlays.
+Brightcast is a hardware-agnostic webcam studio for Omarchy: multi-device preview, scenes, filters, recording, RTMP streaming, screenshots, Omarchy theme integration, and local subject tracking overlays.
 
 ## Features
 
@@ -14,20 +14,20 @@ Pro Cam Studio is a hardware-agnostic webcam studio for Omarchy: multi-device pr
 - **AI tracking** — local subject tracking with configurable modes (Off, Face, Body, Gesture) using `.onnx` models loaded from the runtime model directory.
 - **Screenshots** — capture the current preview frame to PNG.
 - **Omarchy theme integration** — reads `~/.local/state/omarchy/current/theme/colors.toml` and `hyprctl decoration:rounding` to match the desktop accent color and corner radius.
-- **CLI** — `procamstudio check`, `record`, `stream`, `render`, and `skill install` are all drivable headlessly with `--json` output.
+- **CLI** — `brightcast check`, `record`, `stream`, `render`, and `skill install` are all drivable headlessly with `--json` output.
 
 ## Build
 
 ```sh
 ./bin/build
-./build/procamstudio open
+./build/brightcast open
 ```
 
 ## Test
 
 ```sh
 ./bin/test
-./build/procamstudio check --json
+./build/brightcast check --json
 ```
 
 ## Shortcuts
@@ -44,11 +44,11 @@ Pro Cam Studio is a hardware-agnostic webcam studio for Omarchy: multi-device pr
 ## CLI
 
 ```sh
-procamstudio check --json
-procamstudio record --output out.mp4 --duration 5 --json
-procamstudio stream --url rtmp://localhost/live --key test --json
-procamstudio render --input in.mp4 --output out.mp4 --json
-procamstudio skill install --json
+brightcast check --json
+brightcast record --output out.mp4 --duration 5 --json
+brightcast stream --url rtmp://localhost/live --key test --json
+brightcast render --input in.mp4 --output out.mp4 --json
+brightcast skill install --json
 ```
 
 ## Packaging
@@ -72,7 +72,7 @@ Contributions are welcome under the terms of the license. Please open an issue b
 
 ## License
 
-Pro Cam Studio is source-available under the Pro Cam Studio License (see `LICENSE`):
+Brightcast is source-available under the Brightcast License (see `LICENSE`):
 
 - **Personal / non-commercial use** (private, educational, non-profit): free to use, modify, and redistribute with the license intact.
 - **Commercial use** of any kind — company use, monetized content, products/services, paid or bundled redistribution — **requires a separate written agreement with the developer** before use. Contact: `KingdomProgram@proton.me`.

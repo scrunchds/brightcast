@@ -1,11 +1,11 @@
 [Desktop Entry]
 Type=Application
-Name=Pro Cam Studio
-Name[da]=Pro Cam Studio
+Name=Brightcast
+Name[da]=Brightcast
 Comment=Webcam studio with scenes, recording, streaming, filters, and local tracking
 Comment[da]=Webcamstudie med scener, optagelse, streaming, filtre og lokal sporing
-Exec=procamstudio open
-Icon=procamstudio
+Exec=brightcast open
+Icon=brightcast
 Terminal=false
 Categories=AudioVideo;Video;Recorder;
-StartupWMClass=procamstudio
+StartupWMClass=brightcast

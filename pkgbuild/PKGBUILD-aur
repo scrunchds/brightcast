@@ -1,11 +1,11 @@
 # Maintainer: Dustin <KingdomProgram@proton.me>
-pkgname=procamstudio
+pkgname=brightcast
 pkgver=1.0.0
 pkgrel=1
 pkgdesc="Hardware-agnostic webcam studio for Omarchy: multi-device capture, scenes, filters, recording, RTMP streaming, PTZ and AI tracking"
 arch=('x86_64')
-url="https://github.com/scrunchds/procamstudio"
-license=('custom:Pro Cam Studio License')
+url="https://github.com/scrunchds/brightcast"
+license=('custom:Brightcast License')
 depends=('qt6-base' 'qt6-declarative' 'qt6-multimedia' 'qt6-svg' 'qt6-wayland' 'ffmpeg')
 makedepends=('git' 'qt6-tools')
 source=("$pkgname-$pkgver.tar.gz::$url/archive/v$pkgver.tar.gz")
@@ -13,17 +13,17 @@ sha256sums=('0692314f4e8d7c06b63e03d11f91739d7b4f4fdf9d3b89bbea0da5ceadcaeafa')
 
 build() {
   cd "$srcdir/$pkgname-$pkgver"
-  qmake6 procamstudio.pro
+  qmake6 brightcast.pro
   make -j$(nproc)
 }
 
 package() {
   cd "$srcdir/$pkgname-$pkgver"
-  install -Dm755 build/procamstudio "$pkgdir/usr/bin/procamstudio"
-  install -Dm644 pkgbuild/procamstudio.desktop "$pkgdir/usr/share/applications/procamstudio.desktop"
-  install -Dm644 pkgbuild/procamstudio.svg "$pkgdir/usr/share/icons/hicolor/scalable/apps/procamstudio.svg"
-  install -Dm644 LICENSE "$pkgdir/usr/share/licenses/procamstudio/LICENSE"
-  install -Dm644 README.md "$pkgdir/usr/share/doc/procamstudio/README.md"
-  install -Dm644 docs/USER_MANUAL.md "$pkgdir/usr/share/doc/procamstudio/USER_MANUAL.md"
-  install -Dm644 docs/pixy-protocol-notes.md "$pkgdir/usr/share/doc/procamstudio/pixy-protocol-notes.md"
+  install -Dm755 build/brightcast "$pkgdir/usr/bin/brightcast"
+  install -Dm644 pkgbuild/brightcast.desktop "$pkgdir/usr/share/applications/brightcast.desktop"
+  install -Dm644 pkgbuild/brightcast.svg "$pkgdir/usr/share/icons/hicolor/scalable/apps/brightcast.svg"
+  install -Dm644 LICENSE "$pkgdir/usr/share/licenses/brightcast/LICENSE"
+  install -Dm644 README.md "$pkgdir/usr/share/doc/brightcast/README.md"
+  install -Dm644 docs/USER_MANUAL.md "$pkgdir/usr/share/doc/brightcast/USER_MANUAL.md"
+  install -Dm644 docs/pixy-protocol-notes.md "$pkgdir/usr/share/doc/brightcast/pixy-protocol-notes.md"
 }

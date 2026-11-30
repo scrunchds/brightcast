@@ -13,7 +13,7 @@
 // flip, and PTZ presets are preferred; otherwise the app falls back to the
 // software paths implemented in Backend.
 
-class ProCamDevice : public QObject
+class BrightcastDevice : public QObject
 {
     Q_OBJECT
     Q_PROPERTY(bool nativeAvailable READ nativeAvailable NOTIFY nativeAvailableChanged)
@@ -25,7 +25,7 @@ class ProCamDevice : public QObject
     Q_PROPERTY(bool nativeFlipVertical READ nativeFlipVertical NOTIFY nativeFlipChanged)
 
 public:
-    explicit ProCamDevice(QObject *parent = nullptr);
+    explicit BrightcastDevice(QObject *parent = nullptr);
 
     bool nativeAvailable() const { return m_hid.available(); }
     bool nativeTracking() const { return m_hid.nativeTracking(); }

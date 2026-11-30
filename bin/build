@@ -2,5 +2,5 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 mkdir -p build
-qmake6 procamstudio.pro -o build/Makefile
+qmake6 brightcast.pro -o build/Makefile
 make -C build -j"$(nproc)"

@@ -17,7 +17,7 @@
 Backend::Backend(QObject *parent)
     : QObject(parent)
 {
-    m_cameraDevice = new ProCamDevice(this);
+    m_cameraDevice = new BrightcastDevice(this);
     m_cameraDevice->refresh();
     m_captureSession.setVideoSink(&m_videoSink);
     m_captureSession.setRecorder(&m_recorder);
@@ -227,7 +227,7 @@ bool Backend::startRecording(const QString &path)
         setError(tr("Private mode is on. Recording is disabled."));
         return false;
     }
-    const QString target = path.isEmpty() ? (QStandardPaths::writableLocation(QStandardPaths::MoviesLocation) + "/procamstudio-" + QDateTime::currentDateTime().toString("yyyyMMdd-hhmmss") + ".mp4") : path;
+    const QString target = path.isEmpty() ? (QStandardPaths::writableLocation(QStandardPaths::MoviesLocation) + "/brightcast-" + QDateTime::currentDateTime().toString("yyyyMMdd-hhmmss") + ".mp4") : path;
     if (!m_camera && !startPreview())
         return false;
     QDir().mkpath(QFileInfo(target).absolutePath());
@@ -892,7 +892,7 @@ bool Backend::startScreenRecording(const QString &path)
         return false;
     }
     const QString target = path.isEmpty()
-        ? (QStandardPaths::writableLocation(QStandardPaths::MoviesLocation) + "/procamstudio-screen-" + QDateTime::currentDateTime().toString("yyyyMMdd-hhmmss") + ".mp4")
+        ? (QStandardPaths::writableLocation(QStandardPaths::MoviesLocation) + "/brightcast-screen-" + QDateTime::currentDateTime().toString("yyyyMMdd-hhmmss") + ".mp4")
         : path;
     QDir().mkpath(QFileInfo(target).absolutePath());
     QFile::remove(target);
@@ -937,7 +937,7 @@ QString Backend::virtualCameraDevicePath() const
         const QString name = QString::fromUtf8(nameFile.readAll()).simplified();
         // Exclusive-cap loopback devices report the card label; older builds
         // report the module name.
-        if (name.contains("v4l2loopback", Qt::CaseInsensitive) || name.contains("ProCamStudio", Qt::CaseInsensitive)) {
+        if (name.contains("v4l2loopback", Qt::CaseInsensitive) || name.contains("Brightcast", Qt::CaseInsensitive)) {
             QString devicePath = "/dev/" + entry;
             if (QFile::exists(devicePath))
                 return devicePath;
@@ -1166,7 +1166,7 @@ void Backend::setError(const QString &message)
 QString Backend::defaultScreenshotPath() const
 {
     const QString dir = QStandardPaths::writableLocation(QStandardPaths::PicturesLocation);
-    return dir + "/procamstudio-" + QDateTime::currentDateTime().toString("yyyyMMdd-hhmmss") + ".png";
+    return dir + "/brightcast-" + QDateTime::currentDateTime().toString("yyyyMMdd-hhmmss") + ".png";
 }
 
 PreviewImageProvider::PreviewImageProvider(Backend *backend)

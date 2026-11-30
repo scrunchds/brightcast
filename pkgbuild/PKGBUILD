@@ -1,11 +1,11 @@
 # Maintainer: Dustin <dustin@local>
-pkgname=procamstudio
+pkgname=brightcast
 pkgver=1.0.0
 pkgrel=1
 pkgdesc="Hardware-agnostic webcam studio for Omarchy"
 arch=('x86_64')
-url="https://example.local/procamstudio"
-license=('custom:Pro Cam Studio License')
+url="https://example.local/brightcast"
+license=('custom:Brightcast License')
 depends=('qt6-base' 'qt6-declarative' 'qt6-multimedia' 'qt6-svg' 'qt6-wayland' 'ffmpeg')
 makedepends=('base-devel')
 source=()
@@ -18,8 +18,8 @@ build() {
 
 package() {
   cd "$startdir/.."
-  install -Dm755 build/procamstudio "$pkgdir/usr/bin/procamstudio"
-  install -Dm644 pkgbuild/procamstudio.desktop "$pkgdir/usr/share/applications/procamstudio.desktop"
-  install -Dm644 pkgbuild/procamstudio.svg "$pkgdir/usr/share/icons/hicolor/scalable/apps/procamstudio.svg"
-  install -Dm644 LICENSE "$pkgdir/usr/share/licenses/procamstudio/LICENSE"
+  install -Dm755 build/brightcast "$pkgdir/usr/bin/brightcast"
+  install -Dm644 pkgbuild/brightcast.desktop "$pkgdir/usr/share/applications/brightcast.desktop"
+  install -Dm644 pkgbuild/brightcast.svg "$pkgdir/usr/share/icons/hicolor/scalable/apps/brightcast.svg"
+  install -Dm644 LICENSE "$pkgdir/usr/share/licenses/brightcast/LICENSE"
 }

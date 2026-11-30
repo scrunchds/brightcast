@@ -19,9 +19,9 @@ int main(int argc, char *argv[])
         qputenv("QT_QPA_PLATFORM", "offscreen");
 
     QGuiApplication app(argc, argv);
-    app.setApplicationName("Pro Cam Studio");
-    app.setApplicationDisplayName("Pro Cam Studio");
-    app.setDesktopFileName("procamstudio");
+    app.setApplicationName("Brightcast");
+    app.setApplicationDisplayName("Brightcast");
+    app.setDesktopFileName("brightcast");
     QQuickStyle::setStyle("Material");
 
     Backend backend;
