@@ -120,7 +120,7 @@ void Backend::setPrivateMode(bool enabled)
 }
 
 
-static bool nodeHasControl(const QString &node, const QByteArray &control)
+static bool nodeHasAnyControl(const QString &node, const QStringList &controls)
 {
     if (node.isEmpty() || QStandardPaths::findExecutable("v4l2-ctl").isEmpty())
         return false;
@@ -128,7 +128,11 @@ static bool nodeHasControl(const QString &node, const QByteArray &control)
     process.start("v4l2-ctl", {"-d", node, "--list-ctrls"});
     if (!process.waitForFinished(800) || process.exitStatus() != QProcess::NormalExit)
         return false;
-    return QString::fromUtf8(process.readAllStandardOutput()).contains(control);
+    const QString output = QString::fromUtf8(process.readAllStandardOutput());
+    for (const QString &control : controls)
+        if (output.contains(control))
+            return true;
+    return false;
 }
 
 void Backend::refreshDevices()
@@ -139,8 +143,10 @@ void Backend::refreshDevices()
         QString label = device.description();
         const QString node = QString::fromUtf8(device.id());
         // Multi-camera units expose several nodes under one card name; only
-        // the node with pan/tilt/zoom controls is the PTZ camera.
-        if (node.startsWith("/dev/video") && nodeHasControl(node, "pan_absolute"))
+        // the node with pan/tilt/zoom controls is the PTZ camera. Zoom-only
+        // devices (e.g. standard webcams) still expose camera controls but
+        // lack the physical pan/tilt axes of a motorized PTZ camera.
+        if (node.startsWith("/dev/video") && nodeHasAnyControl(node, {"pan_absolute", "tilt_absolute", "zoom_absolute"}))
             label += tr(" (PTZ camera)");
         m_videoDevices << label;
     }
@@ -468,7 +474,11 @@ bool Backend::setPTZZoom(int zoom)
         return false;
     const bool ok = setV4l2Control("zoom_absolute", snapControl("zoom", zoom));
     refreshPTZ();
-    if (!hardwareZoomAvailable()) {
+    // The phantom-write quirk (driver accepts the write but the sensor does
+    // not crop) is specific to motorized PTZ cameras. Zoom-only cameras have
+    // real sensor zoom; trust the hardware write there.
+    const bool motorized = m_ptzState.contains("pan") || m_ptzState.contains("tilt");
+    if (!hardwareZoomAvailable() && motorized) {
         // The driver accepts the write at 4K/1080p60 but the sensor does not
         // crop; mirror the request into the digital zoom path so the user
         // sees a change on screen.
